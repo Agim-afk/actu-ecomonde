@@ -47,18 +47,19 @@ FLUX = [
     ("CNBC Finance", "https://www.cnbc.com/id/10000664/device/rss/rss.html", 1),
     ("CNBC Tech", "https://www.cnbc.com/id/19854910/device/rss/rss.html", 1),
     ("FT", "https://www.ft.com/markets?format=rss", 2),
-    ("Yahoo Finance", "https://finance.yahoo.com/news/rssindex", 0),
     ("Investing.com", "https://www.investing.com/rss/news_25.rss", 0),
     ("Investing.com éco", "https://www.investing.com/rss/news_14.rss", 0),
-    ("Les Echos", "https://services.lesechos.fr/rss/les-echos-finance-marches.xml", 1),
-    ("Les Echos éco", "https://services.lesechos.fr/rss/les-echos-economie.xml", 1),
-    ("Boursorama", "https://www.boursorama.com/rss/actualites/marches", 1),
-    ("Boursorama éco", "https://www.boursorama.com/rss/actualites/economie", 1),
-    ("Zonebourse", "https://www.zonebourse.com/rss/", 1),
     ("BFM Bourse", "https://www.bfmtv.com/rss/economie/", 1),
     ("Le Monde éco", "https://www.lemonde.fr/economie/rss_full.xml", 1),
     ("CoinDesk", "https://www.coindesk.com/arc/outboundfeeds/rss/", 1),
-    ("Cointelegraph FR", "https://fr.cointelegraph.com/rss", 0),
+    # médias français dont le flux direct est fermé : lus via Google Actualités (dernière heure)
+    ("Les Echos", gnews("site:lesechos.fr", fr=True), 1),
+    ("Boursorama", gnews("site:boursorama.com", fr=True), 1),
+    ("Zonebourse", gnews("site:zonebourse.com", fr=True), 1),
+    ("La Tribune", gnews("site:latribune.fr", fr=True), 1),
+    ("Le Figaro Bourse", gnews("site:lefigaro.fr bourse OR économie", fr=True), 1),
+    ("Yahoo Finance", gnews("site:finance.yahoo.com"), 0),
+    ("Cointelegraph FR", gnews("site:fr.cointelegraph.com", fr=True), 0),
     # Google Actualités : reprend Reuters, AP, Bloomberg, AFP... sur les sujets clés de la dernière heure
     ("Google Actu (Reuters)", gnews("site:reuters.com (markets OR stocks OR Fed OR economy)"), 2),
     ("Google Actu (Fed)", gnews("Federal Reserve OR Powell OR FOMC"), 1),
@@ -315,12 +316,17 @@ def passage():
         lignes.append(info + (f' · <a href="{html.escape(f["lien"])}">lire</a>' if f["lien"] else ""))
         messages.append("\n".join(lignes))
         etat["envoyes"].append({"t": now, "k": f["k"], "titre": f["titre"], "source": f["source"]})
+    ok = True
     if messages:
         if len(messages) <= place:
-            for m in messages:
-                envoyer("⚡ " + m)
+            ok = all([envoyer("⚡ " + m) for m in messages])
         else:
-            envoyer(f"⚡ <b>{len(messages)} infos importantes en même temps</b>\n\n" + "\n\n".join(messages))
+            ok = envoyer(f"⚡ <b>{len(messages)} infos importantes en même temps</b>\n\n" + "\n\n".join(messages))
+    if not ok:                                   # échec Telegram : on retentera au prochain passage
+        etat["envoyes"] = [e for e in etat["envoyes"] if e["t"] != now]
+        for f in uniques:
+            for h in [f["id"]]:
+                etat["vus"].pop(h, None)
     etat["envoyes"] = [e for e in etat["envoyes"] if now - e["t"] < 2 * 86400]
     json.dump(etat, open(etat_path, "w"))
     with open(os.path.join(HERE, "flash_journal.csv"), "a") as j:
