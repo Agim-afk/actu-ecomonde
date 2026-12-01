@@ -345,6 +345,8 @@ def passage():
         for f in uniques:
             j.write(f"{datetime.fromtimestamp(now, PARIS):%Y-%m-%d %H:%M},{f['note']},{f['source']!r},"
                     f"{' '.join(t for t, _ in f['lies'])},{f['titre']!r}\n")
+    for f in uniques:
+        print(f"  ⚡ [{f['note']}] {f['source']} : {f['titre'][:140]}")
     print(f"{datetime.now(PARIS):%H:%M} : {len(nouveaux)} nouveaux titres, {len(uniques)} flash(s)"
           + (f" ; flux en erreur : {', '.join(erreurs)}" if erreurs else ""))
 
