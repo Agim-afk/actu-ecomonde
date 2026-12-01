@@ -223,7 +223,7 @@ def envoyer(texte):
     if not cfg or not cfg.get("chat_id") or not cfg.get("token"):
         print("Telegram non configuré : secret TELEGRAM_TOKEN ou TELEGRAM_CHAT_ID manquant")
         return False
-    data = urllib.parse.urlencode({"chat_id": cfg["chat_id"], "text": texte[:4000], "parse_mode": "HTML",
+    data = urllib.parse.urlencode({"chat_id": cfg["chat_id"], "text": texte, "parse_mode": "HTML",
                                    "disable_web_page_preview": "true"}).encode()
     for _ in range(3):
         try:
@@ -326,7 +326,14 @@ def passage():
         if len(messages) <= place:
             ok = all([envoyer("⚡ " + m) for m in messages])
         else:
-            ok = envoyer(f"⚡ <b>{len(messages)} infos importantes en même temps</b>\n\n" + "\n\n".join(messages))
+            blocs, cur = [], f"⚡ <b>{len(messages)} infos importantes en même temps</b>"
+            for m in messages:                   # découpe par info entière (limite Telegram : 4096 caractères)
+                if len(cur) + len(m) > 3500:
+                    blocs.append(cur)
+                    cur = "⚡ <b>(suite)</b>"
+                cur += "\n\n" + m
+            blocs.append(cur)
+            ok = all([envoyer(b) for b in blocs])
     if not ok:                                   # échec Telegram : on retentera au prochain passage
         etat["envoyes"] = [e for e in etat["envoyes"] if e["t"] != now]
         for f in uniques:
