@@ -188,17 +188,37 @@ def articles(nom, url, poids):
     return out
 
 
+MOTS_FR = set("le la les des du de un une et est sont pour sur dans avec par au aux ce cette qui que pas plus "
+              "ses son sa leur selon après face hausse baisse bourse taux".split())
+
+
+def est_francais(txt):
+    mots = re.findall(r"[a-zà-ÿ']+", txt.lower())
+    return bool(mots) and sum(m in MOTS_FR for m in mots) / len(mots) >= 0.12
+
+
 def traduire(txt):
-    """Traduction rapide en français des manchettes anglaises (service gratuit de Google ; en cas d'échec, l'original)."""
-    if re.search(r"[éèàùçêâôî]| le | la | les | des | du | et ", txt, re.I):
+    """Traduction en français des manchettes étrangères : Google Traduction, sinon MyMemory, sinon l'original."""
+    if est_francais(txt):
         return txt
-    try:
-        url = "https://translate.googleapis.com/translate_a/single?" + urllib.parse.urlencode(
-            {"client": "gtx", "sl": "auto", "tl": "fr", "dt": "t", "q": txt})
-        d = json.loads(lire(url))
-        return "".join(p[0] for p in d[0] if p[0]) or txt
-    except Exception:
-        return txt
+    essais = [
+        ("https://translate.googleapis.com/translate_a/single?" + urllib.parse.urlencode(
+            {"client": "gtx", "sl": "auto", "tl": "fr", "dt": "t", "q": txt}),
+         lambda d: "".join(p[0] for p in d[0] if p and p[0])),
+        ("https://clients5.google.com/translate_a/t?" + urllib.parse.urlencode(
+            {"client": "dict-chrome-ex", "sl": "auto", "tl": "fr", "q": txt}),
+         lambda d: d[0] if isinstance(d[0], str) else d[0][0]),
+        ("https://api.mymemory.translated.net/get?" + urllib.parse.urlencode({"q": txt[:450], "langpair": "en|fr"}),
+         lambda d: d["responseData"]["translatedText"]),
+    ]
+    for url, extraire in essais:
+        try:
+            out = html.unescape(extraire(json.loads(lire(url)))).strip()
+            if out and out.lower() != txt.lower() and "MYMEMORY WARNING" not in out:
+                return out
+        except Exception:
+            continue
+    return txt
 
 
 def cle(titre):
@@ -309,11 +329,10 @@ def passage():
     for f in uniques:
         heure = datetime.fromtimestamp(f["heure"], PARIS).strftime("%H h %M")
         titre_fr = traduire(f["titre"])
+        f["titre_fr"] = titre_fr
         niveau = "🔴" if f["note"] >= SEUIL_FLASH + 4 else "🟠"
         tick = ", ".join(f"{t}" for t, _ in f["lies"])
         lignes = [f"{niveau} <b>{html.escape(titre_fr)}</b>"]
-        if titre_fr != f["titre"]:
-            lignes.append(f"<i>{html.escape(f['titre'])}</i>")
         info = f"{html.escape(f['source'])} · {heure}"
         if tick:
             pourquoi = "; ".join(sorted({v.get('pourquoi', '') for _, v in f["lies"]} - {""}))
@@ -346,7 +365,7 @@ def passage():
             j.write(f"{datetime.fromtimestamp(now, PARIS):%Y-%m-%d %H:%M},{f['note']},{f['source']!r},"
                     f"{' '.join(t for t, _ in f['lies'])},{f['titre']!r}\n")
     for f in uniques:
-        print(f"  ⚡ [{f['note']}] {f['source']} : {f['titre'][:140]}")
+        print(f"  ⚡ [{f['note']}] {f['source']} : {f.get('titre_fr', f['titre'])[:140]}")
     print(f"{datetime.now(PARIS):%H:%M} : {len(nouveaux)} nouveaux titres, {len(uniques)} flash(s)"
           + (f" ; flux en erreur : {', '.join(erreurs)}" if erreurs else ""))
 
