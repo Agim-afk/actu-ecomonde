@@ -233,7 +233,13 @@ def envoyer(texte):
             if err.code == 429:
                 time.sleep(15)
                 continue
-            print("Telegram :", err.code)
+            try:
+                desc = json.loads(err.read()).get("description", "")
+            except Exception:
+                desc = ""
+            cfg_tok = cfg["token"]
+            print("Telegram :", err.code, desc, f"(jeton de {len(cfg_tok)} caractères, commence par "
+                  f"{cfg_tok.split(':')[0][:4]}… ; chat_id de {len(str(cfg['chat_id']))} chiffres)")
             return False
         except Exception:
             time.sleep(5)
