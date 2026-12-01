@@ -1,0 +1,343 @@
+"""Flash infos en temps réel : lit en continu les flux d'une trentaine de médias (France et monde, banques centrales,
+crypto, dépôts SEC) et envoie AUSSITÔT sur le bot Telegram des news ce qui peut faire bouger la bourse ou nos titres.
+
+Programme autonome (bibliothèque standard Python 3.9+ uniquement) : il tourne sur GitHub Actions ou sur l'ordinateur
+d'Agim, là où les sites d'info sont joignables.
+
+Usage :
+  python flash.py --une-fois      un passage (GitHub Actions toutes les 5 à 10 minutes)
+  python flash.py --boucle 120    tourne sans fin, un passage toutes les 120 secondes (ordinateur)
+  python flash.py --essai         un passage sans rien envoyer : affiche ce qui partirait
+Premier passage : il apprend ce qui est déjà publié sans rien envoyer (sinon 300 vieux titres partiraient d'un coup).
+
+Telegram : variables TELEGRAM_TOKEN et TELEGRAM_CHAT_ID (secrets GitHub), sinon telegram.json à côté du programme.
+Liste suivie : suivi.json à côté du programme (écrit par collecte.py : titres en portefeuille, radar, candidats...).
+"""
+import hashlib, html, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+from zoneinfo import ZoneInfo
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PARIS = ZoneInfo("Europe/Paris")
+UA = {"User-Agent": "Mozilla/5.0 (veille-news)"}
+ESSAI = "--essai" in sys.argv
+
+GN = "https://news.google.com/rss/search?"
+
+
+def gnews(q, fr=False):
+    lang = {"hl": "fr", "gl": "FR", "ceid": "FR:fr"} if fr else {"hl": "en-US", "gl": "US", "ceid": "US:en"}
+    return GN + urllib.parse.urlencode(dict(q=q + " when:1h", **lang))
+
+
+# (nom affiché, url, poids de la source : 2 = officiel / agence de référence, 1 = grand média, 0 = agrégateur)
+FLUX = [
+    ("Fed", "https://www.federalreserve.gov/feeds/press_all.xml", 2),
+    ("BCE", "https://www.ecb.europa.eu/rss/press.html", 2),
+    ("Bloomberg", "https://feeds.bloomberg.com/markets/news.rss", 2),
+    ("Bloomberg éco", "https://feeds.bloomberg.com/economics/news.rss", 2),
+    ("WSJ Marchés", "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain", 2),
+    ("WSJ Monde", "https://feeds.content.dowjones.io/public/rss/RSSWorldNews", 1),
+    ("MarketWatch", "https://feeds.content.dowjones.io/public/rss/mw_topstories", 1),
+    ("MarketWatch flash", "https://feeds.content.dowjones.io/public/rss/mw_bulletins", 2),
+    ("CNBC", "https://www.cnbc.com/id/100003114/device/rss/rss.html", 1),
+    ("CNBC Marchés", "https://www.cnbc.com/id/20910258/device/rss/rss.html", 1),
+    ("CNBC Finance", "https://www.cnbc.com/id/10000664/device/rss/rss.html", 1),
+    ("CNBC Tech", "https://www.cnbc.com/id/19854910/device/rss/rss.html", 1),
+    ("FT", "https://www.ft.com/markets?format=rss", 2),
+    ("Yahoo Finance", "https://finance.yahoo.com/news/rssindex", 0),
+    ("Investing.com", "https://www.investing.com/rss/news_25.rss", 0),
+    ("Investing.com éco", "https://www.investing.com/rss/news_14.rss", 0),
+    ("Les Echos", "https://services.lesechos.fr/rss/les-echos-finance-marches.xml", 1),
+    ("Les Echos éco", "https://services.lesechos.fr/rss/les-echos-economie.xml", 1),
+    ("Boursorama", "https://www.boursorama.com/rss/actualites/marches", 1),
+    ("Boursorama éco", "https://www.boursorama.com/rss/actualites/economie", 1),
+    ("Zonebourse", "https://www.zonebourse.com/rss/", 1),
+    ("BFM Bourse", "https://www.bfmtv.com/rss/economie/", 1),
+    ("Le Monde éco", "https://www.lemonde.fr/economie/rss_full.xml", 1),
+    ("CoinDesk", "https://www.coindesk.com/arc/outboundfeeds/rss/", 1),
+    ("Cointelegraph FR", "https://fr.cointelegraph.com/rss", 0),
+    # Google Actualités : reprend Reuters, AP, Bloomberg, AFP... sur les sujets clés de la dernière heure
+    ("Google Actu (Reuters)", gnews("site:reuters.com (markets OR stocks OR Fed OR economy)"), 2),
+    ("Google Actu (Fed)", gnews("Federal Reserve OR Powell OR FOMC"), 1),
+    ("Google Actu (BCE)", gnews("BCE OR Lagarde OR \"zone euro\" taux", fr=True), 1),
+    ("Google Actu (bourse)", gnews("Wall Street OR CAC 40 OR bourse krach OR chute OR envolée", fr=True), 0),
+    ("Google Actu (crypto)", gnews("bitcoin OR crypto plunge OR surge OR SEC"), 0),
+    ("Google Actu (géopolitique)", gnews("tariffs OR sanctions OR \"oil prices\" OR China Taiwan OR Iran"), 0),
+]
+
+# ------------------------------------------------------------------ importance
+MOTS = [  # anglais et français ; (motif, points, étiquette)
+    (r"earnings|results|quarterly|revenue|profit|\beps\b|\bbeats?\b|\bmiss(es|ed)?\b|résultats|chiffre d'affaires|"
+     r"bénéfice", 3, "résultats"),
+    (r"guidance|outlook|forecast|profit warning|\bwarns\b|prévisions|avertissement|objectifs? annuels?", 3,
+     "prévisions"),
+    (r"acqui|merger|takeover|buyout|\bbid\b|spin-?off|\bipo\b|rachat|fusion|\bopa\b|introduction en bourse|cession",
+     3, "opération"),
+    (r"downgrade|upgrade|dégrad|relève sa recommandation|abaisse", 2, "analystes"),
+    (r"\bceo\b|chief executive|resign|steps down|ousted|démission|directeur général|pdg", 2, "dirigeants"),
+    (r"\bsec\b|doj|ftc|antitrust|probe|investigation|lawsuit|sued|\bfined?\b|enquête|amende|plainte|"
+     r"commission européenne|bruxelles", 3, "justice / régulateur"),
+    (r"\bfda\b|approval|approves|recall|autorisation|rappel", 2, "santé / produit"),
+    (r"\bfed\b|fomc|powell|rate (cut|hike|decision)|interest rates?|yields?|taux directeur|taux d'intérêt|"
+     r"réserve fédérale", 4, "Fed / taux"),
+    (r"rate (cut|hike)s?|raises rates|cuts rates|holds rates|keeps rates|leaves rates|hausse des taux|"
+     r"baisse des taux|relève ses taux|abaisse ses taux|maintient ses taux|statu quo", 2, "décision de taux"),
+    (r"\d+([.,]\d+)? ?%", 1, "chiffre"),
+    (r"\becb\b|\bbce\b|lagarde|\bboj\b|bank of japan|banque du japon|\bboe\b|bank of england|pboc|\bsnb\b", 4,
+     "banques centrales"),
+    (r"\bcpi\b|\bpce\b|inflation|payrolls|jobs report|unemployment|jobless|\bgdp\b|recession|\bism\b|"
+     r"retail sales|chômage|emploi|\bpib\b|récession|croissance économique", 3, "macro"),
+    (r"tariff|droits? de douane|sanction|export (curbs|controls|ban)|china|chine|taiwan|taïwan|white house|"
+     r"maison blanche|trump|congress|congrès|shutdown|debt ceiling|plafond de la dette|election|élection", 2,
+     "politique"),
+    (r"\boil\b|crude|pétrole|brent|opec|opep|hormuz|ormuz|\bwar\b|guerre|missile|invasion|ceasefire|cessez-le-feu|"
+     r"attack|attaque", 2, "géopolitique / énergie"),
+    (r"bitcoin|crypto|ether(eum)?\b|stablecoin|coinbase|binance|\betf\b", 2, "crypto"),
+    (r"plunge|soar|surge|tumble|sink|slump|crash|sell-?off|rout|record high|all-time|biggest|plonge|"
+     r"s'envole|chute|krach|bondit|dévisse|flambe|record", 3, "forte variation"),
+    (r"bankrupt|default|faillite|défaut|bank run|contagion|liquidity crisis|cyberattack|cyberattaque|outage|panne",
+     4, "choc"),
+    (r"\bai\b|\bia\b|data center|nvidia|openai|anthropic|chips?|puces?|semiconductor|semi-conducteur", 1, "IA / puces"),
+]
+MOTS = [(re.compile(m, re.I), p, e) for m, p, e in MOTS]
+BRUIT = re.compile(
+    r"should you (buy|sell)|is it (time|too late)|here'?s why|stocks? to (buy|watch|own)|better buy|smarter buy|"
+    r"millionaire|retire|social security|dividend stocks|how much|would be worth|top \d|\d+ (stocks|actions) (à|to)|"
+    r"faut-il (acheter|vendre)|quelles actions|podcast|newsletter|en direct|live:|watch:|video:|vidéo|"
+    r"horoscope|recette|promo|bon plan|sponsored|partenaire", re.I)
+SEUIL_FLASH = 7          # note minimale pour un flash
+SEUIL_NUIT = 10          # entre 23 h et 6 h (heure de Paris) : seulement le très fort
+MAX_PAR_HEURE = 8        # au-delà, les flashs sont regroupés en un seul message
+
+
+def suivi_charge():
+    try:
+        return json.load(open(os.path.join(HERE, "suivi.json")))
+    except Exception:
+        return {}
+
+
+def motifs_titres(suivi):
+    """Repère un titre suivi dans une manchette : par son nom (Nvidia, Micron...) ou son ticker en majuscules."""
+    out = []
+    for t, v in suivi.items():
+        nom = (v.get("nom") or "").split(",")[0]
+        nom = re.sub(r"\b(inc\.?|corp\.?|corporation|company|co\.?|ltd|plc|holdings?|group|class [a-z]|"
+                     r"\(.*?\)|the)\b", "", nom, flags=re.I).strip(" .,&")
+        pats = [rf"\b{re.escape(t)}\b"] if len(t) >= 3 else []
+        if len(nom) >= 4:
+            pats.append(rf"\b{re.escape(nom)}\b")
+        if pats:
+            out.append((t, v, re.compile("|".join(pats))))
+    return out
+
+
+def noter(titre, poids, titres_vus):
+    note, et = 0, []
+    for rx, p, e in MOTS:
+        if rx.search(titre):
+            note += p
+            et.append(e)
+    note += poids
+    lies = []
+    for t, v, rx in titres_vus:
+        if rx.search(titre):
+            lies.append((t, v))
+    if lies:
+        best = min(v.get("prio", 3) for _, v in lies)
+        note += {1: 5, 2: 3, 3: 1}.get(best, 0)
+    return note, et, lies
+
+
+# ------------------------------------------------------------------ lecture des flux
+def lire(url):
+    req = urllib.request.Request(url, headers=UA)
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return r.read()
+
+
+def articles(nom, url, poids):
+    raw = lire(url)
+    root = ET.fromstring(raw)
+    out = []
+    ns = {"a": "http://www.w3.org/2005/Atom"}
+    items = root.findall(".//item") or root.findall(".//a:entry", ns)
+    for it in items[:40]:
+        g = lambda tag: (it.findtext(tag) or it.findtext("a:" + tag, namespaces=ns) or "").strip()
+        titre = html.unescape(re.sub(r"<[^>]+>", "", g("title")))
+        lien = g("link") or (it.find("a:link", ns).get("href") if it.find("a:link", ns) is not None else "")
+        quand = g("pubDate") or g("published") or g("updated")
+        try:
+            ts = parsedate_to_datetime(quand).timestamp()
+        except Exception:
+            try:
+                ts = datetime.fromisoformat(quand.replace("Z", "+00:00")).timestamp()
+            except Exception:
+                ts = time.time()
+        source = nom
+        if nom.startswith("Google Actu"):                    # « Titre - Reuters » : on garde le vrai média
+            m = re.match(r"(.*) - ([^-]+)$", titre)
+            if m:
+                titre, source = m.group(1).strip(), m.group(2).strip()
+        if titre:
+            out.append({"titre": titre, "lien": lien, "heure": ts, "source": source, "flux": nom, "poids": poids})
+    return out
+
+
+def traduire(txt):
+    """Traduction rapide en français des manchettes anglaises (service gratuit de Google ; en cas d'échec, l'original)."""
+    if re.search(r"[éèàùçêâôî]| le | la | les | des | du | et ", txt, re.I):
+        return txt
+    try:
+        url = "https://translate.googleapis.com/translate_a/single?" + urllib.parse.urlencode(
+            {"client": "gtx", "sl": "auto", "tl": "fr", "dt": "t", "q": txt})
+        d = json.loads(lire(url))
+        return "".join(p[0] for p in d[0] if p[0]) or txt
+    except Exception:
+        return txt
+
+
+def cle(titre):
+    return {w for w in re.findall(r"[a-zà-ÿ0-9]{4,}", titre.lower())}
+
+
+# ------------------------------------------------------------------ Telegram
+def tg_config():
+    if os.environ.get("TELEGRAM_TOKEN"):
+        return {"token": os.environ["TELEGRAM_TOKEN"], "chat_id": os.environ.get("TELEGRAM_CHAT_ID")}
+    try:
+        return json.load(open(os.path.join(HERE, "telegram.json")))
+    except Exception:
+        return None
+
+
+def envoyer(texte):
+    if ESSAI:
+        print("----- (essai, non envoyé)\n" + texte)
+        return True
+    cfg = tg_config()
+    if not cfg or not cfg.get("chat_id"):
+        print("Telegram non configuré")
+        return False
+    data = urllib.parse.urlencode({"chat_id": cfg["chat_id"], "text": texte[:4000], "parse_mode": "HTML",
+                                   "disable_web_page_preview": "true"}).encode()
+    for _ in range(3):
+        try:
+            urllib.request.urlopen(f"https://api.telegram.org/bot{cfg['token']}/sendMessage", data=data, timeout=30)
+            return True
+        except urllib.error.HTTPError as err:
+            if err.code == 429:
+                time.sleep(15)
+                continue
+            print("Telegram :", err.code)
+            return False
+        except Exception:
+            time.sleep(5)
+    return False
+
+
+# ------------------------------------------------------------------ un passage
+def passage():
+    etat_path = os.path.join(HERE, "flash_etat.json")
+    try:
+        etat = json.load(open(etat_path))
+    except Exception:
+        etat = {"vus": {}, "envoyes": [], "premier": True}
+    now = time.time()
+    suivi = suivi_charge()
+    tv = motifs_titres(suivi)
+    nouveaux, erreurs = [], []
+    for nom, url, poids in FLUX:
+        try:
+            for a in articles(nom, url, poids):
+                h = hashlib.sha1((a["titre"].lower()).encode()).hexdigest()[:16]
+                if h in etat["vus"] or now - a["heure"] > 6 * 3600:
+                    etat["vus"].setdefault(h, now)
+                    continue
+                etat["vus"][h] = now
+                a["id"] = h
+                nouveaux.append(a)
+        except Exception as err:
+            erreurs.append(f"{nom} ({type(err).__name__})")
+    # confirmation croisée : même sujet repris par plusieurs médias dans les 2 dernières heures
+    recents = etat.setdefault("recents", [])
+    recents = [r for r in recents if now - r["t"] < 2 * 3600]
+    flashs = []
+    for a in nouveaux:
+        if BRUIT.search(a["titre"]):
+            continue
+        k = cle(a["titre"])
+        reprises = sum(1 for r in recents if k and len(k & set(r["k"])) / max(1, len(k | set(r["k"]))) >= 0.4)
+        recents.append({"t": now, "k": sorted(k)})
+        note, et, lies = noter(a["titre"], a["poids"], tv)
+        note += min(3, reprises)
+        if a["flux"] in ("Fed", "BCE"):
+            note = max(note, SEUIL_FLASH + 2)                   # communiqué officiel d'une banque centrale
+        deja = any(k and len(k & set(e["k"])) / max(1, len(k | set(e["k"]))) >= 0.4 for e in etat["envoyes"])
+        heure_paris = datetime.fromtimestamp(now, PARIS).hour
+        seuil = SEUIL_NUIT if (heure_paris >= 23 or heure_paris < 6) else SEUIL_FLASH
+        if note >= seuil and not deja:
+            a.update(note=note, etiquettes=et, lies=lies, k=sorted(k))
+            flashs.append(a)
+    etat["recents"] = recents[-800:]
+    etat["vus"] = {h: t for h, t in etat["vus"].items() if now - t < 3 * 86400}
+    premier = etat.get("premier")
+    etat["premier"] = False
+    # un même sujet dans plusieurs flux pendant ce passage : un seul flash (le mieux noté)
+    flashs.sort(key=lambda x: -x["note"])
+    uniques = []
+    for f in flashs:
+        if not any(len(set(f["k"]) & set(u["k"])) / max(1, len(set(f["k"]) | set(u["k"]))) >= 0.4 for u in uniques):
+            uniques.append(f)
+    if premier:
+        print(f"premier passage : {len(nouveaux)} titres appris, rien envoyé")
+        json.dump(etat, open(etat_path, "w"))
+        return
+    derniere_heure = [e for e in etat["envoyes"] if now - e["t"] < 3600]
+    place = max(0, MAX_PAR_HEURE - len(derniere_heure))
+    messages = []
+    for f in uniques:
+        heure = datetime.fromtimestamp(f["heure"], PARIS).strftime("%H h %M")
+        titre_fr = traduire(f["titre"])
+        niveau = "🔴" if f["note"] >= SEUIL_FLASH + 4 else "🟠"
+        tick = ", ".join(f"{t}" for t, _ in f["lies"])
+        lignes = [f"{niveau} <b>{html.escape(titre_fr)}</b>"]
+        if titre_fr != f["titre"]:
+            lignes.append(f"<i>{html.escape(f['titre'])}</i>")
+        info = f"{html.escape(f['source'])} · {heure}"
+        if tick:
+            pourquoi = "; ".join(sorted({v.get('pourquoi', '') for _, v in f["lies"]} - {""}))
+            info += f" · 🎯 <b>{html.escape(tick)}</b>" + (f" ({html.escape(pourquoi)})" if pourquoi else "")
+        lignes.append(info + (f' · <a href="{html.escape(f["lien"])}">lire</a>' if f["lien"] else ""))
+        messages.append("\n".join(lignes))
+        etat["envoyes"].append({"t": now, "k": f["k"], "titre": f["titre"], "source": f["source"]})
+    if messages:
+        if len(messages) <= place:
+            for m in messages:
+                envoyer("⚡ " + m)
+        else:
+            envoyer(f"⚡ <b>{len(messages)} infos importantes en même temps</b>\n\n" + "\n\n".join(messages))
+    etat["envoyes"] = [e for e in etat["envoyes"] if now - e["t"] < 2 * 86400]
+    json.dump(etat, open(etat_path, "w"))
+    with open(os.path.join(HERE, "flash_journal.csv"), "a") as j:
+        for f in uniques:
+            j.write(f"{datetime.fromtimestamp(now, PARIS):%Y-%m-%d %H:%M},{f['note']},{f['source']!r},"
+                    f"{' '.join(t for t, _ in f['lies'])},{f['titre']!r}\n")
+    print(f"{datetime.now(PARIS):%H:%M} : {len(nouveaux)} nouveaux titres, {len(uniques)} flash(s)"
+          + (f" ; flux en erreur : {', '.join(erreurs)}" if erreurs else ""))
+
+
+if __name__ == "__main__":
+    if "--boucle" in sys.argv:
+        pause = int(sys.argv[sys.argv.index("--boucle") + 1])
+        while True:
+            try:
+                passage()
+            except Exception as err:
+                print("erreur :", err)
+            time.sleep(pause)
+    else:
+        passage()
