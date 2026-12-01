@@ -7,6 +7,7 @@ d'Agim, là où les sites d'info sont joignables.
 Usage :
   python flash.py --une-fois      un passage (GitHub Actions toutes les 5 à 10 minutes)
   python flash.py --boucle 120    tourne sans fin, un passage toutes les 120 secondes (ordinateur)
+  python flash.py --boucle 120 --duree 20700   idem pendant 5 h 45 (GitHub Actions : une tâche dure 6 h au plus)
   python flash.py --essai         un passage sans rien envoyer : affiche ce qui partirait
 Premier passage : il apprend ce qui est déjà publié sans rien envoyer (sinon 300 vieux titres partiraient d'un coup).
 
@@ -373,7 +374,9 @@ def passage():
 if __name__ == "__main__":
     if "--boucle" in sys.argv:
         pause = int(sys.argv[sys.argv.index("--boucle") + 1])
-        while True:
+        duree = int(sys.argv[sys.argv.index("--duree") + 1]) if "--duree" in sys.argv else 10 ** 9
+        fin = time.time() + duree
+        while time.time() < fin:
             try:
                 passage()
             except Exception as err:
