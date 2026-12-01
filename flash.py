@@ -219,8 +219,8 @@ def envoyer(texte):
         print("----- (essai, non envoyé)\n" + texte)
         return True
     cfg = tg_config()
-    if not cfg or not cfg.get("chat_id"):
-        print("Telegram non configuré")
+    if not cfg or not cfg.get("chat_id") or not cfg.get("token"):
+        print("Telegram non configuré : secret TELEGRAM_TOKEN ou TELEGRAM_CHAT_ID manquant")
         return False
     data = urllib.parse.urlencode({"chat_id": cfg["chat_id"], "text": texte[:4000], "parse_mode": "HTML",
                                    "disable_web_page_preview": "true"}).encode()
@@ -293,7 +293,8 @@ def passage():
         if not any(len(set(f["k"]) & set(u["k"])) / max(1, len(set(f["k"]) | set(u["k"]))) >= 0.4 for u in uniques):
             uniques.append(f)
     if premier:
-        print(f"premier passage : {len(nouveaux)} titres appris, rien envoyé")
+        print(f"premier passage : {len(nouveaux)} titres appris, rien envoyé"
+              + (f" ; flux en erreur : {', '.join(erreurs)}" if erreurs else " ; tous les flux répondent"))
         json.dump(etat, open(etat_path, "w"))
         return
     derniere_heure = [e for e in etat["envoyes"] if now - e["t"] < 3600]
