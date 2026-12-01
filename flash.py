@@ -180,7 +180,7 @@ def articles(nom, url, poids):
                 ts = time.time()
         source = nom
         if nom.startswith("Google Actu"):                    # « Titre - Reuters » : on garde le vrai média
-            m = re.match(r"(.*) - ([^-]+)$", titre)
+            m = re.match(r"(.*\S)\s+[-–—|]\s+([^-–—|]{2,60})$", titre.replace("\xa0", " "))
             if m:
                 titre, source = m.group(1).strip(), m.group(2).strip()
         if titre:
