@@ -112,7 +112,7 @@ BRUIT = re.compile(
     r"horoscope|recette|promo|bon plan|sponsored|partenaire|price prediction|prévisions? de prix|seasonal|"
     r"saisonnier|unusual options|options activity|\bvs\.?\b|versus|comparison|comparaison|commentary|"
     r"commentaire|opinion|column|chronique|what to know|ce qu'il faut savoir|morning meeting|à lire sur|"
-    r"\bvideo\b|savings|épargne|apy|retraite|for a \d+-year-old|grant cardone|carte des", re.I)
+    r"\bh/f\b|figaro emploi|offre d'emploi|recrute|littératie|literacy|\bvideo\b|savings|épargne|apy|retraite|for a \d+-year-old|grant cardone|carte des", re.I)
 SEUIL_FLASH = 10         # note minimale pour un flash (relevé le 2 déc. : 149 flashs en 6 h, beaucoup trop)
 SEUIL_NUIT = 13          # entre 23 h et 6 h (heure de Paris) : seulement le très fort
 MAX_PAR_HEURE = 4        # au-delà, seuls les mieux notés partent
@@ -159,6 +159,11 @@ RX_SEUIL = re.compile(r"tops|hits|above|crosses|breaks|record|highest since|lowe
 RX_CHIFFRE_CLE = re.compile(r"payrolls|jobs report|nonfarm|\bcpi\b|\bpce\b|\bgdp\b|consumer prices|"
                             r"rapport sur l'emploi|créations d'emplois|prix à la consommation|\bpib\b", re.I)
 RX_MILLIARDS = re.compile(r"\$ ?\d+(?:[.,]\d+)? ?(billion|bn|trillion)|\d+(?:[.,]\d+)? ?(milliards?|md)", re.I)
+RX_DECISION_BC = re.compile(r"monetary policy decision|fomc statement|federal reserve issues fomc|"
+                            r"decisions? de politique monétaire|monetary policy statement|interest rates?", re.I)
+RX_GRANDES_FIGURES = re.compile(r"buffett|powell|lagarde|warsh|yellen|bessent|musk|huang|dimon|bezos|zuckerberg|"
+                                r"tim cook|altman|nadella|pichai|xi jinping|\bxi\b|putin|poutine|trump|macron", re.I)
+RX_DECES = re.compile(r"\bdies\b|\bdied\b|\bdeath\b|décède|décédé|\bmort\b|meurt|passes away|hospitali", re.I)
 RX_PCT = re.compile(r"(\d+(?:[.,]\d+)?) ?%")
 MACRO = {"Fed / taux", "banques centrales", "macro", "politique", "géopolitique / énergie", "choc", "crypto"}
 SOCIETE = {"résultats", "prévisions", "opération", "analystes", "dirigeants", "santé / produit"}
@@ -181,6 +186,8 @@ def noter(titre, poids, titres_vus):
         note += 3                                    # mouvement de 7 % ou plus
     if RX_SEUIL.search(titre) and ({"Fed / taux", "macro", "crypto", "géopolitique / énergie"} & set(et)):
         note += 2                                    # seuil franchi (taux à 5 %, record...)
+    if RX_DECES.search(titre) and RX_GRANDES_FIGURES.search(titre):
+        note += 8                                    # décès ou hospitalisation d'une grande figure
     if RX_CHIFFRE_CLE.search(titre):
         note += 2                                    # publication d'un chiffre clé (emploi, inflation, PIB)
     if "opération" in et and RX_MILLIARDS.search(titre):
@@ -344,8 +351,8 @@ def passage():
         # même titre suivi déjà « flashé » dans les 4 dernières heures : il faut un fait nettement plus fort
         if any(t in e.get("tickers", []) for t, _ in lies for e in etat["envoyes"] if now - e["t"] < 4 * 3600):
             note -= 3
-        if a["flux"] in ("Fed", "BCE"):
-            note = max(note, SEUIL_FLASH + 2)                   # communiqué officiel d'une banque centrale
+        if a["flux"] in ("Fed", "BCE") and RX_DECISION_BC.search(a["titre"]):
+            note = max(note, SEUIL_FLASH + 3)                   # décision de politique monétaire officielle
         deja = any(k and len(k & set(e["k"])) / max(1, len(k | set(e["k"]))) >= 0.4 for e in etat["envoyes"])
         heure_paris = datetime.fromtimestamp(now, PARIS).hour
         seuil = SEUIL_NUIT if (heure_paris >= 23 or heure_paris < 6) else SEUIL_FLASH
