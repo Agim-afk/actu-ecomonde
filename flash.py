@@ -129,6 +129,7 @@ PAYS_MINEURS = re.compile(
     r"peru|pérou|south africa|afrique du sud|nigeria|kenya|ghana|chile|chili|argentin|colombia|colombie|"
     r"philippin|indonesia|indonésie|malaysia|malaisie|thailand|thaïlande|vietnam|pakistan|bangladesh|egypt|égypte|"
     r"new zealand|nouvelle-zélande|czech|tchèque|hungary|hongrie|romania|roumanie|poland|pologne|sri lanka|kazakh|"
+    r"canadian dollar|dollar canadien|loonie|aussie dollar|dollar australien|kiwi|"
     r"dangote|uganda|ouganda|zambia|zambie|morocco|maroc|tunisi|algeri|alberta|manitoba", re.I)
 
 
@@ -166,7 +167,7 @@ RX_GRANDES_FIGURES = re.compile(r"buffett|powell|lagarde|warsh|yellen|bessent|mu
 RX_DECES = re.compile(r"\bdies\b|\bdied\b|\bdeath\b|décède|décédé|\bmort\b|meurt|passes away|hospitali", re.I)
 RX_PCT = re.compile(r"(\d+(?:[.,]\d+)?) ?%")
 MACRO = {"Fed / taux", "banques centrales", "macro", "politique", "géopolitique / énergie", "choc", "crypto"}
-SOCIETE = {"résultats", "prévisions", "opération", "analystes", "dirigeants", "santé / produit"}
+SOCIETE = {"résultats", "prévisions", "opération", "analystes", "dirigeants", "santé / produit", "justice / régulateur"}
 
 
 def noter(titre, poids, titres_vus):
