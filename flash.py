@@ -38,7 +38,7 @@ FLUX = [
     ("Fed", "https://www.federalreserve.gov/feeds/press_all.xml", 2),
     ("BCE", "https://www.ecb.europa.eu/rss/press.html", 2),
     ("Bloomberg", "https://feeds.bloomberg.com/markets/news.rss", 2),
-    ("Bloomberg éco", "https://feeds.bloomberg.com/economics/news.rss", 2),
+    ("Bloomberg éco", "https://feeds.bloomberg.com/economics/news.rss", 1),
     ("WSJ Marchés", "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain", 2),
     ("WSJ Monde", "https://feeds.content.dowjones.io/public/rss/RSSWorldNews", 1),
     ("MarketWatch", "https://feeds.content.dowjones.io/public/rss/mw_topstories", 1),
@@ -109,10 +109,27 @@ BRUIT = re.compile(
     r"should you (buy|sell)|is it (time|too late)|here'?s why|stocks? to (buy|watch|own)|better buy|smarter buy|"
     r"millionaire|retire|social security|dividend stocks|how much|would be worth|top \d|\d+ (stocks|actions) (à|to)|"
     r"faut-il (acheter|vendre)|quelles actions|podcast|newsletter|en direct|live:|watch:|video:|vidéo|"
-    r"horoscope|recette|promo|bon plan|sponsored|partenaire", re.I)
-SEUIL_FLASH = 7          # note minimale pour un flash
-SEUIL_NUIT = 10          # entre 23 h et 6 h (heure de Paris) : seulement le très fort
-MAX_PAR_HEURE = 8        # au-delà, les flashs sont regroupés en un seul message
+    r"horoscope|recette|promo|bon plan|sponsored|partenaire|price prediction|prévisions? de prix|seasonal|"
+    r"saisonnier|unusual options|options activity|\bvs\.?\b|versus|comparison|comparaison|commentary|"
+    r"commentaire|opinion|column|chronique|what to know|ce qu'il faut savoir|morning meeting|à lire sur|"
+    r"\bvideo\b|savings|épargne|apy|retraite|for a \d+-year-old|grant cardone|carte des", re.I)
+SEUIL_FLASH = 10         # note minimale pour un flash (relevé le 2 déc. : 149 flashs en 6 h, beaucoup trop)
+SEUIL_NUIT = 13          # entre 23 h et 6 h (heure de Paris) : seulement le très fort
+MAX_PAR_HEURE = 4        # au-delà, seuls les mieux notés partent
+# via Google Actualités : seulement des médias reconnus (sinon des sites inconnus reprennent tout)
+SOURCES_OK = {s.lower() for s in [
+    "Reuters", "Bloomberg", "Bloomberg.com", "Associated Press", "AP News", "AFP", "CNBC", "The Wall Street Journal",
+    "WSJ", "Financial Times", "FT", "MarketWatch", "Barron's", "Investing.com", "Yahoo Finance", "Axios",
+    "The New York Times", "The Washington Post", "Politico", "Fortune", "Business Insider", "Nikkei Asia",
+    "South China Morning Post", "The Economist", "Les Echos", "Boursorama", "Zonebourse", "Zonebourse Suisse",
+    "BFM Bourse", "BFMTV", "La Tribune", "Le Figaro", "Le Figaro Bourse", "Le Monde", "Le Monde.fr", "L'Agefi",
+    "agefi.com", "Capital.fr", "Challenges", "Investir", "Les Echos Investir", "CoinDesk", "The Block", "Cointelegraph",
+    "Cointelegraph FR", "Decrypt", "Handelsblatt", "Federal Reserve", "European Central Bank"]}
+PAYS_MINEURS = re.compile(
+    r"peru|pérou|south africa|afrique du sud|nigeria|kenya|ghana|chile|chili|argentin|colombia|colombie|"
+    r"philippin|indonesia|indonésie|malaysia|malaisie|thailand|thaïlande|vietnam|pakistan|bangladesh|egypt|égypte|"
+    r"new zealand|nouvelle-zélande|czech|tchèque|hungary|hongrie|romania|roumanie|poland|pologne|sri lanka|kazakh|"
+    r"dangote|uganda|ouganda|zambia|zambie|morocco|maroc|tunisi|algeri|alberta|manitoba", re.I)
 
 
 def suivi_charge():
@@ -137,6 +154,16 @@ def motifs_titres(suivi):
     return out
 
 
+RX_SEUIL = re.compile(r"tops|hits|above|crosses|breaks|record|highest since|lowest since|plus haut depuis|"
+                      r"plus bas depuis|historique|franchit|dépasse", re.I)
+RX_CHIFFRE_CLE = re.compile(r"payrolls|jobs report|nonfarm|\bcpi\b|\bpce\b|\bgdp\b|consumer prices|"
+                            r"rapport sur l'emploi|créations d'emplois|prix à la consommation|\bpib\b", re.I)
+RX_MILLIARDS = re.compile(r"\$ ?\d+(?:[.,]\d+)? ?(billion|bn|trillion)|\d+(?:[.,]\d+)? ?(milliards?|md)", re.I)
+RX_PCT = re.compile(r"(\d+(?:[.,]\d+)?) ?%")
+MACRO = {"Fed / taux", "banques centrales", "macro", "politique", "géopolitique / énergie", "choc", "crypto"}
+SOCIETE = {"résultats", "prévisions", "opération", "analystes", "dirigeants", "santé / produit"}
+
+
 def noter(titre, poids, titres_vus):
     note, et = 0, []
     for rx, p, e in MOTS:
@@ -144,13 +171,22 @@ def noter(titre, poids, titres_vus):
             note += p
             et.append(e)
     note += poids
-    lies = []
-    for t, v, rx in titres_vus:
-        if rx.search(titre):
-            lies.append((t, v))
+    lies = [(t, v) for t, v, rx in titres_vus if rx.search(titre)]
     if lies:
-        best = min(v.get("prio", 3) for _, v in lies)
-        note += {1: 5, 2: 3, 3: 1}.get(best, 0)
+        note += {1: 6, 2: 4, 3: 3}.get(min(v.get("prio", 3) for _, v in lies), 0)
+    if "décision de taux" in et and ("Fed / taux" in et or "banques centrales" in et):
+        note += 4                                    # décision d'une banque centrale
+    pcts = [float(x.replace(",", ".")) for x in RX_PCT.findall(titre)]
+    if pcts and max(pcts) >= 7 and ("crypto" in et or "forte variation" in et):
+        note += 3                                    # mouvement de 7 % ou plus
+    if RX_SEUIL.search(titre) and ({"Fed / taux", "macro", "crypto", "géopolitique / énergie"} & set(et)):
+        note += 2                                    # seuil franchi (taux à 5 %, record...)
+    if RX_CHIFFRE_CLE.search(titre):
+        note += 2                                    # publication d'un chiffre clé (emploi, inflation, PIB)
+    if "opération" in et and RX_MILLIARDS.search(titre):
+        note += 2                                    # opération de plusieurs milliards
+    if not lies and (SOCIETE & set(et)) and not (MACRO & set(et)):
+        note -= 5                                    # société que nous ne suivons pas
     return note, et, lies
 
 
@@ -299,8 +335,15 @@ def passage():
         k = cle(a["titre"])
         reprises = sum(1 for r in recents if k and len(k & set(r["k"])) / max(1, len(k | set(r["k"]))) >= 0.4)
         recents.append({"t": now, "k": sorted(k)})
+        if a["flux"].startswith("Google Actu") and a["source"].lower() not in SOURCES_OK:
+            continue
         note, et, lies = noter(a["titre"], a["poids"], tv)
         note += min(3, reprises)
+        if PAYS_MINEURS.search(a["titre"]):
+            note -= 5
+        # même titre suivi déjà « flashé » dans les 4 dernières heures : il faut un fait nettement plus fort
+        if any(t in e.get("tickers", []) for t, _ in lies for e in etat["envoyes"] if now - e["t"] < 4 * 3600):
+            note -= 3
         if a["flux"] in ("Fed", "BCE"):
             note = max(note, SEUIL_FLASH + 2)                   # communiqué officiel d'une banque centrale
         deja = any(k and len(k & set(e["k"])) / max(1, len(k | set(e["k"]))) >= 0.4 for e in etat["envoyes"])
@@ -327,11 +370,22 @@ def passage():
     derniere_heure = [e for e in etat["envoyes"] if now - e["t"] < 3600]
     place = max(0, MAX_PAR_HEURE - len(derniere_heure))
     messages = []
+    choisis = []
+    for f in uniques:
+        if len(choisis) >= place:
+            break
+        f["titre_fr"] = traduire(f["titre"])
+        kf = cle(f["titre_fr"])               # anti-doublon en français, toutes langues confondues
+        if any(kf and len(kf & set(e.get("kf", []))) / max(1, len(kf | set(e.get("kf", [])))) >= 0.3
+               for e in etat["envoyes"] + [{"kf": c["kf"]} for c in choisis]):
+            continue
+        f["kf"] = sorted(kf)
+        choisis.append(f)
+    uniques = choisis
     for f in uniques:
         heure = datetime.fromtimestamp(f["heure"], PARIS).strftime("%H h %M")
-        titre_fr = traduire(f["titre"])
-        f["titre_fr"] = titre_fr
-        niveau = "🔴" if f["note"] >= SEUIL_FLASH + 4 else "🟠"
+        titre_fr = f["titre_fr"]
+        niveau = "🔴" if f["note"] >= SEUIL_FLASH + 3 else "🟠"
         tick = ", ".join(f"{t}" for t, _ in f["lies"])
         lignes = [f"{niveau} <b>{html.escape(titre_fr)}</b>"]
         info = f"{html.escape(f['source'])} · {heure}"
@@ -340,7 +394,8 @@ def passage():
             info += f" · 🎯 <b>{html.escape(tick)}</b>" + (f" ({html.escape(pourquoi)})" if pourquoi else "")
         lignes.append(info + (f' · <a href="{html.escape(f["lien"])}">lire</a>' if f["lien"] else ""))
         messages.append("\n".join(lignes))
-        etat["envoyes"].append({"t": now, "k": f["k"], "titre": f["titre"], "source": f["source"]})
+        etat["envoyes"].append({"t": now, "k": f["k"], "kf": f["kf"], "titre": f["titre"], "source": f["source"],
+                                "tickers": [t for t, _ in f["lies"]]})
     ok = True
     if messages:
         if len(messages) <= place:
