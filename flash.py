@@ -129,7 +129,7 @@ PAYS_MINEURS = re.compile(
     r"peru|pérou|south africa|afrique du sud|nigeria|kenya|ghana|chile|chili|argentin|colombia|colombie|"
     r"philippin|indonesia|indonésie|malaysia|malaisie|thailand|thaïlande|vietnam|pakistan|bangladesh|egypt|égypte|"
     r"new zealand|nouvelle-zélande|czech|tchèque|hungary|hongrie|romania|roumanie|poland|pologne|sri lanka|kazakh|"
-    r"\basx\b|australi|canadian dollar|dollar canadien|loonie|aussie dollar|dollar australien|kiwi|"
+    r"\basx\b|australi|\bindia|\bind(e|ien)|\brbi\b|toronto|canadian (home|housing)|canadian dollar|dollar canadien|loonie|aussie dollar|dollar australien|kiwi|"
     r"dangote|uganda|ouganda|zambia|zambie|morocco|maroc|tunisi|algeri|alberta|manitoba", re.I)
 
 
@@ -350,7 +350,10 @@ def passage():
         if PAYS_MINEURS.search(a["titre"]):
             note -= 5
         # même titre suivi déjà « flashé » dans les 4 dernières heures : il faut un fait nettement plus fort
-        if any(t in e.get("tickers", []) for t, _ in lies for e in etat["envoyes"] if now - e["t"] < 4 * 3600):
+        sujets = [t for t, _ in lies] + (["BTC"] if re.search(r"bitcoin|\bbtc\b|crypto", a["titre"], re.I) else []) \
+            + (["BUFFETT"] if re.search(r"buffett|berkshire", a["titre"], re.I) else [])
+        a["sujets"] = sujets
+        if any(t in e.get("tickers", []) for t in sujets for e in etat["envoyes"] if now - e["t"] < 4 * 3600):
             note -= 3
             if note < 16:                             # même titre déjà « flashé » : seulement un fait majeur
                 continue
@@ -405,7 +408,7 @@ def passage():
         lignes.append(info + (f' · <a href="{html.escape(f["lien"])}">lire</a>' if f["lien"] else ""))
         messages.append("\n".join(lignes))
         etat["envoyes"].append({"t": now, "k": f["k"], "kf": f["kf"], "titre": f["titre"], "source": f["source"],
-                                "tickers": [t for t, _ in f["lies"]]})
+                                "tickers": f.get("sujets", [t for t, _ in f["lies"]])})
     ok = True
     if messages:
         if len(messages) <= place:
