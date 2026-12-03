@@ -129,7 +129,7 @@ PAYS_MINEURS = re.compile(
     r"peru|pérou|south africa|afrique du sud|nigeria|kenya|ghana|chile|chili|argentin|colombia|colombie|"
     r"philippin|indonesia|indonésie|malaysia|malaisie|thailand|thaïlande|vietnam|pakistan|bangladesh|egypt|égypte|"
     r"new zealand|nouvelle-zélande|czech|tchèque|hungary|hongrie|romania|roumanie|poland|pologne|sri lanka|kazakh|"
-    r"canadian dollar|dollar canadien|loonie|aussie dollar|dollar australien|kiwi|"
+    r"\basx\b|australi|canadian dollar|dollar canadien|loonie|aussie dollar|dollar australien|kiwi|"
     r"dangote|uganda|ouganda|zambia|zambie|morocco|maroc|tunisi|algeri|alberta|manitoba", re.I)
 
 
@@ -352,6 +352,8 @@ def passage():
         # même titre suivi déjà « flashé » dans les 4 dernières heures : il faut un fait nettement plus fort
         if any(t in e.get("tickers", []) for t, _ in lies for e in etat["envoyes"] if now - e["t"] < 4 * 3600):
             note -= 3
+            if note < 16:                             # même titre déjà « flashé » : seulement un fait majeur
+                continue
         if a["flux"] in ("Fed", "BCE") and RX_DECISION_BC.search(a["titre"]):
             note = max(note, SEUIL_FLASH + 3)                   # décision de politique monétaire officielle
         deja = any(k and len(k & set(e["k"])) / max(1, len(k | set(e["k"]))) >= 0.4 for e in etat["envoyes"])
