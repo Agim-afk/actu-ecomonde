@@ -127,7 +127,7 @@ SOURCES_OK = {s.lower() for s in [
     "Cointelegraph FR", "Decrypt", "Handelsblatt", "Federal Reserve", "European Central Bank"]}
 PAYS_MINEURS = re.compile(
     r"peru|pérou|south africa|afrique du sud|nigeria|kenya|ghana|chile|chili|argentin|colombia|colombie|"
-    r"philippin|indonesia|indonésie|malaysia|malaisie|thailand|thaïlande|vietnam|pakistan|bangladesh|egypt|égypte|"
+    r"philippin|thai|indonesia|indonésie|malaysia|malaisie|thailand|thaïlande|vietnam|pakistan|bangladesh|egypt|égypte|"
     r"new zealand|nouvelle-zélande|czech|tchèque|hungary|hongrie|romania|roumanie|poland|pologne|sri lanka|kazakh|"
     r"\basx\b|australi|\bindia|\binde\b|\bindien|\brbi\b|toronto|canadian (home|housing)|canadian dollar|dollar canadien|loonie|aussie dollar|dollar australien|kiwi|"
     r"dangote|uganda|ouganda|zambia|zambie|morocco|maroc|tunisi|algeri|alberta|manitoba", re.I)
@@ -347,8 +347,8 @@ def passage():
             continue
         note, et, lies = noter(a["titre"], a["poids"], tv)
         note += min(3, reprises)
-        if PAYS_MINEURS.search(a["titre"]):
-            note -= 5
+        if PAYS_MINEURS.search(a["titre"]) and not lies:
+            continue                                   # économie secondaire sans lien avec nos titres
         # même titre suivi déjà « flashé » dans les 4 dernières heures : il faut un fait nettement plus fort
         sujets = [t for t, _ in lies] + (["BTC"] if re.search(r"bitcoin|\bbtc\b|crypto", a["titre"], re.I) else []) \
             + (["BUFFETT"] if re.search(r"buffett|berkshire", a["titre"], re.I) else [])
