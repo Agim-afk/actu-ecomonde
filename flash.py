@@ -112,7 +112,7 @@ BRUIT = re.compile(
     r"horoscope|recette|promo|bon plan|sponsored|partenaire|price prediction|prévisions? de prix|seasonal|"
     r"saisonnier|unusual options|options activity|\bvs\.?\b|versus|comparison|comparaison|commentary|"
     r"commentaire|opinion|column|chronique|what to know|ce qu'il faut savoir|morning meeting|à lire sur|"
-    r"^why |^pourquoi |^how |^comment |could .* shape|pourrait façonner|\bh/f\b|figaro emploi|offre d'emploi|recrute|littératie|literacy|\bvideo\b|savings|épargne|apy|retraite|for a \d+-year-old|grant cardone|carte des", re.I)
+    r"what .* means|ce que .* signifie|^why |^pourquoi |^how |^comment |could .* shape|pourrait façonner|\bh/f\b|figaro emploi|offre d'emploi|recrute|littératie|literacy|\bvideo\b|savings|épargne|apy|retraite|for a \d+-year-old|grant cardone|carte des", re.I)
 SEUIL_FLASH = 10         # note minimale pour un flash (relevé le 2 déc. : 149 flashs en 6 h, beaucoup trop)
 SEUIL_NUIT = 13          # entre 23 h et 6 h (heure de Paris) : seulement le très fort
 MAX_PAR_HEURE = 4        # au-delà, seuls les mieux notés partent
@@ -129,7 +129,7 @@ PAYS_MINEURS = re.compile(
     r"peru|pérou|south africa|afrique du sud|nigeria|kenya|ghana|chile|chili|argentin|colombia|colombie|"
     r"philippin|thai|indonesia|indonésie|malaysia|malaisie|thailand|thaïlande|vietnam|pakistan|bangladesh|egypt|égypte|"
     r"new zealand|nouvelle-zélande|czech|tchèque|hungary|hongrie|romania|roumanie|poland|pologne|sri lanka|kazakh|"
-    r"\basx\b|australi|\bindia|\binde\b|\bindien|\brbi\b|toronto|canadian (home|housing)|canadian dollar|dollar canadien|loonie|aussie dollar|dollar australien|kiwi|"
+    r"\basx\b|australi|canada|canadian|bank of canada|\bindia|\binde\b|\bindien|\brbi\b|toronto|canadian (home|housing)|canadian dollar|dollar canadien|loonie|aussie dollar|dollar australien|kiwi|"
     r"dangote|uganda|ouganda|zambia|zambie|morocco|maroc|tunisi|algeri|alberta|manitoba", re.I)
 
 
@@ -351,9 +351,14 @@ def passage():
             continue                                   # économie secondaire sans lien avec nos titres
         # même titre suivi déjà « flashé » dans les 4 dernières heures : il faut un fait nettement plus fort
         sujets = [t for t, _ in lies] + (["BTC"] if re.search(r"bitcoin|\bbtc\b|crypto", a["titre"], re.I) else []) \
-            + (["BUFFETT"] if re.search(r"buffett|berkshire", a["titre"], re.I) else [])
+            + (["BUFFETT"] if re.search(r"buffett|berkshire", a["titre"], re.I) else []) \
+            + (["EMPLOI"] if re.search(r"payroll|jobs? (report|data)|nonfarm|emploi|unemployment|chômage|jobless",
+                                       a["titre"], re.I) else []) \
+            + (["FED"] if re.search(r"\bfed\b|fomc|powell|warsh|réserve fédérale", a["titre"], re.I) else [])
         a["sujets"] = sujets
-        if any(t in e.get("tickers", []) for t in sujets for e in etat["envoyes"] if now - e["t"] < 4 * 3600):
+        decision = "décision de taux" in et or (a["flux"] in ("Fed", "BCE") and RX_DECISION_BC.search(a["titre"]))
+        if not decision and any(t in e.get("tickers", []) for t in sujets for e in etat["envoyes"]
+                                if now - e["t"] < 4 * 3600):
             note -= 3
             if note < 16:                             # même titre déjà « flashé » : seulement un fait majeur
                 continue
@@ -387,6 +392,9 @@ def passage():
     for f in uniques:
         if len(choisis) >= place:
             break
+        if set(f.get("sujets", [])) & {t for c in choisis for t in c.get("sujets", [])} \
+                and "décision de taux" not in f.get("etiquettes", []):
+            continue                                  # même sujet déjà choisi dans ce passage
         f["titre_fr"] = traduire(f["titre"])
         kf = cle(f["titre_fr"])               # anti-doublon en français, toutes langues confondues
         if any(kf and len(kf & set(e.get("kf", []))) / max(1, len(kf | set(e.get("kf", [])))) >= 0.3
