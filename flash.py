@@ -406,7 +406,7 @@ def passage():
     for f in uniques:
         heure = datetime.fromtimestamp(f["heure"], PARIS).strftime("%H h %M")
         titre_fr = f["titre_fr"]
-        niveau = "🔴" if f["note"] >= SEUIL_FLASH + 3 else "🟠"
+        niveau = "🔴" if f["note"] >= SEUIL_FLASH + 3 or "décision de taux" in f.get("etiquettes", []) else "🟠"
         tick = ", ".join(f"{t}" for t, _ in f["lies"])
         lignes = [f"{niveau} <b>{html.escape(titre_fr)}</b>"]
         info = f"{html.escape(f['source'])} · {heure}"
