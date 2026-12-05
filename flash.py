@@ -188,7 +188,9 @@ def noter(titre, poids, titres_vus):
         note += 3                                    # mouvement de 7 % ou plus
     if RX_SEUIL.search(titre) and ({"Fed / taux", "macro", "crypto", "géopolitique / énergie"} & set(et)):
         note += 2                                    # seuil franchi (taux à 5 %, record...)
-    if RX_DECES.search(titre) and RX_GRANDES_FIGURES.search(titre):
+    if RX_DECES.search(titre) and RX_GRANDES_FIGURES.search(titre) and not re.search(
+            r"father|mother|son of|daughter|wife|husband|brother|sister|\bpère\b|\bmère\b|\bfils\b|\bfille\b|"
+            r"épouse|frère|sœur|errol", titre, re.I):
         note += 8                                    # décès ou hospitalisation d'une grande figure
     if RX_CHIFFRE_CLE.search(titre):
         note += 2                                    # publication d'un chiffre clé (emploi, inflation, PIB)
