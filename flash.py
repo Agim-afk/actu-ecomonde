@@ -52,7 +52,7 @@ FLUX = [
     ("Investing.com éco", "https://www.investing.com/rss/news_14.rss", 0),
     ("BFM Bourse", "https://www.bfmtv.com/rss/economie/", 1),
     ("Le Monde éco", "https://www.lemonde.fr/economie/rss_full.xml", 1),
-    ("CoinDesk", "https://www.coindesk.com/arc/outboundfeeds/rss/", 1),
+    ("CoinDesk", gnews("site:coindesk.com"), 1),
     # médias français dont le flux direct est fermé : lus via Google Actualités (dernière heure)
     ("Les Echos", gnews("site:lesechos.fr", fr=True), 1),
     ("Boursorama", gnews("site:boursorama.com", fr=True), 1),
