@@ -111,7 +111,7 @@ BRUIT = re.compile(
     r"faut-il (acheter|vendre)|quelles actions|podcast|newsletter|en direct|live:|watch:|video:|vidéo|"
     r"horoscope|recette|promo|bon plan|sponsored|partenaire|price prediction|prévisions? de prix|seasonal|"
     r"saisonnier|unusual options|options activity|\bvs\.?\b|versus|comparison|comparaison|commentary|"
-    r"commentaire|opinion|column|chronique|what to know|ce qu'il faut savoir|morning meeting|à lire sur|"
+    r"commentaire|opinion|column|chronique|what to know|what to watch|ce qu.il faut surveiller|week ahead|semaine à venir|ce qu'il faut savoir|morning meeting|à lire sur|"
     r"\([A-Z0-9^.=-]+\.[A-Z]{1,3}\)|\([A-Z]{1,5}\) (stock|share) price|valuation, estimates|analyst estimates|"
     r"stock quote|historical prices|what .* means|ce que .* signifie|^why |^pourquoi |^how |^comment |could .* shape|pourrait façonner|\bh/f\b|figaro emploi|offre d'emploi|recrute|littératie|literacy|\bvideo\b|savings|épargne|apy|retraite|for a \d+-year-old|grant cardone|carte des", re.I)
 SEUIL_FLASH = 10         # note minimale pour un flash (relevé le 2 déc. : 149 flashs en 6 h, beaucoup trop)
