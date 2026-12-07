@@ -250,7 +250,7 @@ def articles(nom, url, poids):
             if m:
                 titre, source = m.group(1).strip(), m.group(2).strip()
         if titre:
-            out.append({"titre": titre, "lien": lien, "heure": ts, "source": source, "flux": nom, "poids": poids})
+            out.append({"acc": acc, "titre": titre, "lien": lien, "heure": ts, "source": source, "flux": nom, "poids": poids})
     return out
 
 
@@ -329,6 +329,48 @@ def envoyer(texte):
         except Exception:
             time.sleep(5)
     return False
+
+
+# ------------------------------------------------------------------ dépôts officiels des positions (SEC)
+FORMS = {"10-Q": "rapport trimestriel (10-Q)", "10-K": "rapport annuel (10-K)", "8-K": "communiqué officiel (8-K)",
+         "NT 10-Q": "avis de retard du rapport trimestriel (NT 10-Q)", "NT 10-K": "avis de retard du rapport annuel",
+         "10-Q/A": "rapport trimestriel corrigé", "10-K/A": "rapport annuel corrigé", "8-K/A": "8-K corrigé",
+         "SC 13D": "prise de participation importante (13D)", "DEF 14A": "convocation d'assemblée"}
+ITEMS = {"1.01": "accord important", "1.03": "faillite", "2.01": "acquisition ou cession", "2.02": "résultats",
+         "2.05": "restructuration", "2.06": "dépréciation", "3.01": "avis de radiation ou de non-conformité de la Bourse",
+         "4.01": "changement d'auditeur", "4.02": "comptes antérieurs à ne plus utiliser", "5.02": "dirigeants",
+         "7.01": "communication", "8.01": "autre événement"}
+
+
+def depots_sec(suivi, etat, now):
+    """Nouveaux dépôts SEC des positions réelles (priorité 1) : flash immédiat."""
+    vus = etat.setdefault("sec_vus", {})
+    premier = not vus
+    out = []
+    for t, v in suivi.items():
+        if v.get("prio") != 1 or not v.get("cik"):
+            continue
+        try:
+            req = urllib.request.Request(f"https://data.sec.gov/submissions/CIK{int(v['cik']):010d}.json",
+                                         headers={"User-Agent": "TradingAlertsResearch research-bot@example.com"})
+            with urllib.request.urlopen(req, timeout=20) as r:
+                rec = json.loads(r.read())["filings"]["recent"]
+        except Exception:
+            continue
+        for i in range(min(15, len(rec["form"]))):
+            acc, form = rec["accessionNumber"][i], rec["form"][i]
+            if acc in vus:
+                continue
+            vus[acc] = now
+            if premier or form not in FORMS:
+                continue
+            items = [ITEMS.get(x, x) for x in (rec["items"][i] or "").split(",") if x and x not in ("9.01",)]
+            lien = (f"https://www.sec.gov/Archives/edgar/data/{int(v['cik'])}/{acc.replace('-', '')}/"
+                    f"{rec['primaryDocument'][i]}")
+            out.append({"acc": acc, "titre": f"{t} : {FORMS[form]} déposé à la SEC" + (f" ({', '.join(items)})" if items else ""),
+                        "lien": lien, "source": "SEC", "tickers": [t], "pourquoi": v.get("pourquoi", "")})
+    etat["sec_vus"] = {k: x for k, x in vus.items() if now - x < 60 * 86400}
+    return out
 
 
 # ------------------------------------------------------------------ un passage
@@ -414,6 +456,13 @@ def passage():
     for f in flashs:
         if not any(len(set(f["k"]) & set(u["k"])) / max(1, len(set(f["k"]) | set(u["k"]))) >= 0.4 for u in uniques):
             uniques.append(f)
+    for d in depots_sec(suivi, etat, now):        # dépôts officiels : envoyés tout de suite, hors filtre
+        ok_sec = envoyer(f"⚡ 🔴 <b>{html.escape(d['titre'])}</b>\n"
+                         f"SEC · {datetime.fromtimestamp(now, PARIS):%H h %M} · 🎯 <b>{html.escape(d['tickers'][0])}</b> "
+                         f"({html.escape(d['pourquoi'])}) · <a href=\"{html.escape(d['lien'])}\">lire</a>")
+        print(f"  ⚡ [SEC] {d['titre']}" + ("" if ok_sec else " (échec d'envoi, nouvel essai au prochain passage)"))
+        if not ok_sec:
+            etat["sec_vus"].pop(d["acc"], None)
     if premier:
         print(f"premier passage : {len(nouveaux)} titres appris, rien envoyé"
               + (f" ; flux en erreur : {', '.join(erreurs)}" if erreurs else " ; tous les flux répondent"))
