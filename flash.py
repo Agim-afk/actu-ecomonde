@@ -324,8 +324,14 @@ def passage():
     suivi = suivi_charge()
     tv = motifs_titres(suivi)
     nouveaux, erreurs = [], []
+    pause_google = etat.setdefault("pause_google", {})
     for nom, url, poids in FLUX:
+        google = url.startswith(GN)
+        if google and now < pause_google.get(nom, 0):
+            continue                                  # Google Actualités : une lecture toutes les 10 min au plus
         try:
+            if google:
+                pause_google[nom] = now + 600
             for a in articles(nom, url, poids):
                 h = hashlib.sha1((a["titre"].lower()).encode()).hexdigest()[:16]
                 if h in etat["vus"] or now - a["heure"] > 6 * 3600:
@@ -335,7 +341,9 @@ def passage():
                 a["id"] = h
                 nouveaux.append(a)
         except Exception as err:
-            erreurs.append(f"{nom} ({type(err).__name__})")
+            if google:                                # Google limite les lectures : on patiente 30 min
+                pause_google[nom] = now + 1800
+            erreurs.append(f"{nom} ({type(err).__name__}{' ' + str(err.code) if hasattr(err, 'code') else ''})")
     # confirmation croisée : même sujet repris par plusieurs médias dans les 2 dernières heures
     recents = etat.setdefault("recents", [])
     recents = [r for r in recents if now - r["t"] < 2 * 3600]
