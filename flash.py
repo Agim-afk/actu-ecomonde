@@ -36,6 +36,7 @@ def gnews(q, fr=False):
 # (nom affiché, url, poids de la source : 2 = officiel / agence de référence, 1 = grand média, 0 = agrégateur)
 FLUX = [
     ("Fed", "https://www.federalreserve.gov/feeds/press_all.xml", 2),
+    ("BLS", "https://www.bls.gov/feed/bls_latest.rss", 2),
     ("BCE", "https://www.ecb.europa.eu/rss/press.html", 2),
     ("Bloomberg", "https://feeds.bloomberg.com/markets/news.rss", 2),
     ("Bloomberg éco", "https://feeds.bloomberg.com/economics/news.rss", 1),
@@ -132,6 +133,23 @@ PAYS_MINEURS = re.compile(
     r"new zealand|nouvelle-zélande|czech|tchèque|hungary|hongrie|romania|roumanie|poland|pologne|sri lanka|kazakh|"
     r"\basx\b|australi|canada|canadian|bank of canada|\bindia|\binde\b|\bindien|\brbi\b|rupee|roupie|ringgit|baht|\bpeso|\blira\b|toronto|canadian (home|housing)|canadian dollar|dollar canadien|loonie|aussie dollar|dollar australien|kiwi|"
     r"dangote|uganda|ouganda|zambia|zambie|morocco|maroc|tunisi|algeri|alberta|manitoba", re.I)
+
+
+def evenements_charge():
+    """Grands rendez-vous de la semaine (evenements.json, écrit par Claude le dimanche) : [{"quand", "mots", "titre"}]."""
+    try:
+        out = []
+        for e in json.load(open(os.path.join(HERE, "evenements.json"))):
+            t = datetime.fromisoformat(e["quand"]).timestamp()
+            out.append(dict(e, t=t, rx=re.compile("|".join(rf"\b{re.escape(m)}\b" for m in e["mots"]), re.I)))
+        return out
+    except Exception:
+        return []
+
+
+def evenement_en_cours(now):
+    """Un rendez-vous dans la fenêtre 2 min avant / 20 min après : mode rapide."""
+    return [e for e in evenements_charge() if e["t"] - 120 <= now <= e["t"] + 1200]
 
 
 def suivi_charge():
@@ -348,6 +366,7 @@ def passage():
     recents = etat.setdefault("recents", [])
     recents = [r for r in recents if now - r["t"] < 2 * 3600]
     flashs = []
+    en_cours = evenement_en_cours(now)
     for a in nouveaux:
         if BRUIT.search(a["titre"]):
             continue
@@ -357,6 +376,10 @@ def passage():
         if a["flux"].startswith("Google Actu") and a["source"].lower() not in SOURCES_OK:
             continue
         note, et, lies = noter(a["titre"], a["poids"], tv)
+        evt = next((e for e in en_cours if e["rx"].search(a["titre"]) and a["heure"] >= e["t"] - 300), None)
+        if evt:
+            note += 6                                  # le chiffre ou la décision attendus viennent de tomber
+            et = et + ["rendez-vous : " + evt["titre"]]
         note += min(3, reprises)
         if PAYS_MINEURS.search(a["titre"]) and not lies:
             continue                                   # économie secondaire sans lien avec nos titres
@@ -367,7 +390,7 @@ def passage():
                                        a["titre"], re.I) else []) \
             + (["FED"] if re.search(r"\bfed\b|fomc|powell|warsh|réserve fédérale", a["titre"], re.I) else [])
         a["sujets"] = sujets
-        decision = "décision de taux" in et or (a["flux"] in ("Fed", "BCE") and RX_DECISION_BC.search(a["titre"]))
+        decision = "décision de taux" in et or any(x.startswith("rendez-vous") for x in et) or (a["flux"] in ("Fed", "BCE") and RX_DECISION_BC.search(a["titre"]))
         if not decision and any(t in e.get("tickers", []) for t in sujets for e in etat["envoyes"]
                                 if now - e["t"] < 4 * 3600):
             note -= 3
@@ -468,6 +491,6 @@ if __name__ == "__main__":
                 passage()
             except Exception as err:
                 print("erreur :", err)
-            time.sleep(pause)
+            time.sleep(15 if evenement_en_cours(time.time()) else pause)   # mode rapide autour d'un rendez-vous
     else:
         passage()

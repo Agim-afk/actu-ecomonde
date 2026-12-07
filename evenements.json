@@ -1,0 +1,62 @@
+[
+ {
+  "quand": "2026-12-09T20:00:00+01:00",
+  "mots": [
+   "Fed",
+   "FOMC",
+   "rate",
+   "taux",
+   "Warsh",
+   "dot plot"
+  ],
+  "titre": "Fed : décision, dot plot et projections"
+ },
+ {
+  "quand": "2026-12-09T20:30:00+01:00",
+  "mots": [
+   "Warsh"
+  ],
+  "titre": "Fed : conférence de presse de Warsh"
+ },
+ {
+  "quand": "2026-12-09T22:05:00+01:00",
+  "mots": [
+   "Broadcom",
+   "Adobe"
+  ],
+  "titre": "Résultats Broadcom et Adobe"
+ },
+ {
+  "quand": "2026-12-10T14:30:00+01:00",
+  "mots": [
+   "CPI",
+   "consumer prices",
+   "inflation",
+   "prix à la consommation"
+  ],
+  "titre": "Inflation américaine (CPI de novembre)"
+ },
+ {
+  "quand": "2026-12-10T22:05:00+01:00",
+  "mots": [
+   "Costco"
+  ],
+  "titre": "Résultats Costco"
+ },
+ {
+  "quand": "2026-12-14T22:05:00+01:00",
+  "mots": [
+   "Oracle"
+  ],
+  "titre": "Résultats Oracle"
+ },
+ {
+  "quand": "2026-12-15T14:30:00+01:00",
+  "mots": [
+   "PPI",
+   "producer prices",
+   "prix à la production"
+  ],
+  "titre": "Prix à la production américains (PPI de novembre)"
+ }
+]
