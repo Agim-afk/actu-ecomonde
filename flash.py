@@ -108,7 +108,7 @@ MOTS = [  # anglais et français ; (motif, points, étiquette)
 MOTS = [(re.compile(m, re.I), p, e) for m, p, e in MOTS]
 BRUIT = re.compile(
     r"should you (buy|sell)|is it (time|too late)|here'?s why|stocks? to (buy|watch|own)|better buy|smarter buy|"
-    r"millionaire|retire|social security|dividend stocks|how much|would be worth|top \d|\d+ (stocks|actions) (à|to)|"
+    r"weekly|hebdo|could (rise|jump|soar|surge) (by )?(more than )?\d+%|pourrai(en)?t (augmenter|grimper|bondir) de (plus de )?\d+ ?%|millionaire|retire|social security|dividend stocks|how much|would be worth|top \d|\d+ (stocks|actions) (à|to)|"
     r"faut-il (acheter|vendre)|quelles actions|podcast|newsletter|en direct|live:|watch:|video:|vidéo|"
     r"horoscope|recette|promo|bon plan|sponsored|partenaire|price prediction|prévisions? de prix|seasonal|"
     r"saisonnier|unusual options|options activity|\bvs\.?\b|versus|comparison|comparaison|commentary|"
@@ -249,6 +249,8 @@ def articles(nom, url, poids):
             m = re.match(r"(.*\S)\s+[-–—|]\s+([^-–—|]{2,60})$", titre.replace("\xa0", " "))
             if m:
                 titre, source = m.group(1).strip(), m.group(2).strip()
+        elif "news.google." in url:                          # flux média lu via Google News : on retire « - Média »
+            titre = re.sub(r"\s+[-–—|]\s+[^-–—|]{2,40}$", "", titre.replace("\xa0", " ")).strip()
         if titre:
             out.append({"titre": titre, "lien": lien, "heure": ts, "source": source, "flux": nom, "poids": poids})
     return out
