@@ -250,7 +250,7 @@ def articles(nom, url, poids):
             if m:
                 titre, source = m.group(1).strip(), m.group(2).strip()
         if titre:
-            out.append({"acc": acc, "titre": titre, "lien": lien, "heure": ts, "source": source, "flux": nom, "poids": poids})
+            out.append({"titre": titre, "lien": lien, "heure": ts, "source": source, "flux": nom, "poids": poids})
     return out
 
 
