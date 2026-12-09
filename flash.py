@@ -107,7 +107,7 @@ MOTS = [  # anglais et français ; (motif, points, étiquette)
 ]
 MOTS = [(re.compile(m, re.I), p, e) for m, p, e in MOTS]
 BRUIT = re.compile(
-    r"should you (buy|sell)|is it (time|too late)|here'?s why|stocks? to (buy|watch|own)|better buy|smarter buy|"
+    r"day guide|guide du jour|should you (buy|sell)|is it (time|too late)|here'?s why|stocks? to (buy|watch|own)|better buy|smarter buy|"
     r"weekly|hebdo|could (rise|jump|soar|surge) (by )?(more than )?\d+%|pourrai(en)?t (augmenter|grimper|bondir) de (plus de )?\d+ ?%|millionaire|retire|social security|dividend stocks|how much|would be worth|top \d|\d+ (stocks|actions) (à|to)|"
     r"faut-il (acheter|vendre)|quelles actions|podcast|newsletter|en direct|live:|watch:|video:|vidéo|"
     r"horoscope|recette|promo|bon plan|sponsored|partenaire|price prediction|prévisions? de prix|seasonal|"
@@ -128,7 +128,7 @@ SOURCES_OK = {s.lower() for s in [
     "agefi.com", "Capital.fr", "Challenges", "Investir", "Les Echos Investir", "CoinDesk", "The Block", "Cointelegraph",
     "Cointelegraph FR", "Decrypt", "Handelsblatt", "Federal Reserve", "European Central Bank"]}
 PAYS_MINEURS = re.compile(
-    r"peru|pérou|south africa|afrique du sud|nigeria|kenya|ghana|chile|chili|argentin|colombia|colombie|"
+    r"peru|mauritius|\bmaurice\b|pérou|south africa|afrique du sud|nigeria|kenya|ghana|chile|chili|argentin|colombia|colombie|"
     r"philippin|thai|indonesia|indonésie|malaysia|malaisie|thailand|thaïlande|vietnam|pakistan|bangladesh|egypt|égypte|"
     r"new zealand|nouvelle-zélande|czech|tchèque|hungary|hongrie|romania|roumanie|poland|pologne|sri lanka|kazakh|"
     r"\basx\b|australi|canada|canadian|bank of canada|\bindia|\binde\b|\bindien|\brbi\b|rupee|roupie|ringgit|baht|\bpeso|\blira\b|toronto|canadian (home|housing)|canadian dollar|dollar canadien|loonie|aussie dollar|dollar australien|kiwi|"
