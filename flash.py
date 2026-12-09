@@ -279,13 +279,29 @@ def traduire(txt):
         ("https://api.mymemory.translated.net/get?" + urllib.parse.urlencode({"q": txt[:450], "langpair": "en|fr"}),
          lambda d: d["responseData"]["translatedText"]),
     ]
-    for url, extraire in essais:
-        try:
-            out = html.unescape(extraire(json.loads(lire(url)))).strip()
-            if out and out.lower() != txt.lower() and "MYMEMORY WARNING" not in out:
-                return out
-        except Exception:
-            continue
+    essais += [
+        ("https://translate.google.com/m?" + urllib.parse.urlencode({"sl": "auto", "tl": "fr", "q": txt}),
+         "html"),
+        ("https://lingva.ml/api/v1/auto/fr/" + urllib.parse.quote(txt, safe=""),
+         lambda d: d["translation"]),
+    ]
+    echecs = []
+    for tour in range(2):                                    # 2 tours : Google limite parfois quelques secondes
+        for url, extraire in essais:
+            try:
+                brut = lire(url)
+                if extraire == "html":
+                    m = re.search(r'class="result-container">(.*?)</div>', brut.decode("utf-8", "replace"), re.S)
+                    out = html.unescape(m.group(1)).strip() if m else ""
+                else:
+                    out = html.unescape(extraire(json.loads(brut))).strip()
+                if out and out.lower() != txt.lower() and "MYMEMORY WARNING" not in out:
+                    return out
+                echecs.append(url.split("/")[2] + " (vide)")
+            except Exception as e:
+                echecs.append(f"{url.split('/')[2]} ({type(e).__name__} {getattr(e, 'code', '')})".strip())
+        time.sleep(4)
+    print("  ! traduction échouée : " + ", ".join(echecs[:len(essais)]))
     return txt
 
 
