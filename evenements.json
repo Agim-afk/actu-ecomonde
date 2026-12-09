@@ -70,5 +70,16 @@
    "rapport trimestriel de Nvidia"
   ],
   "titre": "Nvidia : date limite du 10-Q en retard (NT 10-Q, faiblesses de contrôle interne)"
+ },
+ {
+  "quand": "2026-12-09T21:15:00+01:00",
+  "fin": "2026-12-10T04:10:00+01:00",
+  "sec": [
+   "NVDA"
+  ],
+  "mots": [
+   "Nvidia 10-Q"
+  ],
+  "titre": "Nvidia : échéance du 10-Q en retard (EDGAR scruté toutes les 30 s)"
  }
 ]

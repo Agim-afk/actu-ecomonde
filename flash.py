@@ -149,7 +149,20 @@ def evenements_charge():
 
 def evenement_en_cours(now):
     """Un rendez-vous dans la fenêtre 2 min avant / 20 min après : mode rapide."""
-    return [e for e in evenements_charge() if e["t"] - 120 <= now <= e["t"] + 1200]
+    return [e for e in evenements_charge() if e["t"] - 120 <= now <= e["t"] + 1200 and not e.get("sec")]
+
+
+def surveillance_sec(now):
+    """Fenêtres « dépôt SEC attendu » (evenements.json : "sec": ["NVDA"], "fin": date) : tickers à scruter."""
+    out = set()
+    for e in evenements_charge():
+        try:
+            fin = datetime.fromisoformat(e["fin"]).timestamp() if e.get("fin") else e["t"] + 1200
+        except Exception:
+            fin = e["t"] + 1200
+        if e.get("sec") and e["t"] <= now <= fin:
+            out |= set(e["sec"])
+    return out
 
 
 def suivi_charge():
@@ -360,13 +373,13 @@ ITEMS = {"1.01": "accord important", "1.03": "faillite", "2.01": "acquisition ou
          "7.01": "communication", "8.01": "autre événement"}
 
 
-def depots_sec(suivi, etat, now):
+def depots_sec(suivi, etat, now, seulement=None):
     """Nouveaux dépôts SEC des positions réelles (priorité 1) : flash immédiat."""
     vus = etat.setdefault("sec_vus", {})
     premier = not vus
     out = []
     for t, v in suivi.items():
-        if v.get("prio") != 1 or not v.get("cik"):
+        if v.get("prio") != 1 or not v.get("cik") or (seulement and t not in seulement):
             continue
         try:
             req = urllib.request.Request(f"https://data.sec.gov/submissions/CIK{int(v['cik']):010d}.json",
@@ -389,6 +402,30 @@ def depots_sec(suivi, etat, now):
                         "lien": lien, "source": "SEC", "tickers": [t], "pourquoi": v.get("pourquoi", "")})
     etat["sec_vus"] = {k: x for k, x in vus.items() if now - x < 60 * 86400}
     return out
+
+
+def envoyer_depots(depots, etat, now):
+    for d in depots:
+        ok_sec = envoyer(f"⚡ 🔴 <b>{html.escape(d['titre'])}</b>\n"
+                         f"SEC · {datetime.fromtimestamp(now, PARIS):%H h %M} · 🎯 <b>{html.escape(d['tickers'][0])}</b> "
+                         f"({html.escape(d['pourquoi'])}) · <a href=\"{html.escape(d['lien'])}\">lire</a>")
+        print(f"  ⚡ [SEC] {d['titre']}" + ("" if ok_sec else " (échec d'envoi, nouvel essai au prochain passage)"))
+        if not ok_sec:
+            etat["sec_vus"].pop(d["acc"], None)
+
+
+def veille_sec_rapide(tickers):
+    """Échéance d'un dépôt attendu (ex. 10-Q en retard) : EDGAR interrogé toutes les 30 s pour ces titres."""
+    etat_path = os.path.join(HERE, "flash_etat.json")
+    try:
+        etat = json.load(open(etat_path))
+    except Exception:
+        return
+    if not etat.get("sec_vus"):
+        return
+    now = time.time()
+    envoyer_depots(depots_sec(suivi_charge(), etat, now, seulement=set(tickers)), etat, now)
+    json.dump(etat, open(etat_path, "w"))
 
 
 # ------------------------------------------------------------------ un passage
@@ -474,13 +511,7 @@ def passage():
     for f in flashs:
         if not any(len(set(f["k"]) & set(u["k"])) / max(1, len(set(f["k"]) | set(u["k"]))) >= 0.4 for u in uniques):
             uniques.append(f)
-    for d in depots_sec(suivi, etat, now):        # dépôts officiels : envoyés tout de suite, hors filtre
-        ok_sec = envoyer(f"⚡ 🔴 <b>{html.escape(d['titre'])}</b>\n"
-                         f"SEC · {datetime.fromtimestamp(now, PARIS):%H h %M} · 🎯 <b>{html.escape(d['tickers'][0])}</b> "
-                         f"({html.escape(d['pourquoi'])}) · <a href=\"{html.escape(d['lien'])}\">lire</a>")
-        print(f"  ⚡ [SEC] {d['titre']}" + ("" if ok_sec else " (échec d'envoi, nouvel essai au prochain passage)"))
-        if not ok_sec:
-            etat["sec_vus"].pop(d["acc"], None)
+    envoyer_depots(depots_sec(suivi, etat, now), etat, now)   # dépôts officiels : envoyés tout de suite, hors filtre
     if premier:
         print(f"premier passage : {len(nouveaux)} titres appris, rien envoyé"
               + (f" ; flux en erreur : {', '.join(erreurs)}" if erreurs else " ; tous les flux répondent"))
@@ -558,6 +589,14 @@ if __name__ == "__main__":
                 passage()
             except Exception as err:
                 print("erreur :", err)
-            time.sleep(15 if evenement_en_cours(time.time()) else pause)   # mode rapide autour d'un rendez-vous
+            attente = time.time() + (15 if evenement_en_cours(time.time()) else pause)   # mode rapide autour d'un rendez-vous
+            while time.time() < attente:
+                sec = surveillance_sec(time.time())
+                if sec:
+                    try:
+                        veille_sec_rapide(sec)
+                    except Exception as err:
+                        print("erreur veille SEC :", err)
+                time.sleep(max(0, min(30, attente - time.time())))
     else:
         passage()
