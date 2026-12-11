@@ -107,7 +107,7 @@ MOTS = [  # anglais et français ; (motif, points, étiquette)
 ]
 MOTS = [(re.compile(m, re.I), p, e) for m, p, e in MOTS]
 BRUIT = re.compile(
-    r"day guide|actions à suivre|valeurs à suivre|live updates|live blog|price today|prices today|prix (de l.or )?aujourd.hui|guide du jour|should you (buy|sell)|is it (time|too late)|here'?s why|stocks? to (buy|watch|own)|better buy|smarter buy|"
+    r"day guide|cours action|cotation bourse|actions à suivre|valeurs à suivre|live updates|live blog|price today|prices today|prix (de l.or )?aujourd.hui|guide du jour|should you (buy|sell)|is it (time|too late)|here'?s why|stocks? to (buy|watch|own)|better buy|smarter buy|"
     r"weekly|hebdo|could (rise|jump|soar|surge) (by )?(more than )?\d+%|pourrai(en)?t (augmenter|grimper|bondir) de (plus de )?\d+ ?%|millionaire|retire|social security|dividend stocks|how much|would be worth|top \d|\d+ (stocks|actions) (à|to)|"
     r"faut-il (acheter|vendre)|quelles actions|podcast|newsletter|en direct|live:|watch:|video:|vidéo|"
     r"horoscope|recette|promo|bon plan|sponsored|partenaire|price prediction|prévisions? de prix|seasonal|"
