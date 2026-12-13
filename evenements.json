@@ -1,49 +1,5 @@
 [
  {
-  "quand": "2026-12-09T20:00:00+01:00",
-  "mots": [
-   "Fed",
-   "FOMC",
-   "rate",
-   "taux",
-   "Warsh",
-   "dot plot"
-  ],
-  "titre": "Fed : décision, dot plot et projections"
- },
- {
-  "quand": "2026-12-09T20:30:00+01:00",
-  "mots": [
-   "Warsh"
-  ],
-  "titre": "Fed : conférence de presse de Warsh"
- },
- {
-  "quand": "2026-12-09T22:05:00+01:00",
-  "mots": [
-   "Broadcom",
-   "Adobe"
-  ],
-  "titre": "Résultats Broadcom et Adobe"
- },
- {
-  "quand": "2026-12-10T14:30:00+01:00",
-  "mots": [
-   "CPI",
-   "consumer prices",
-   "inflation",
-   "prix à la consommation"
-  ],
-  "titre": "Inflation américaine (CPI de novembre)"
- },
- {
-  "quand": "2026-12-10T22:05:00+01:00",
-  "mots": [
-   "Costco"
-  ],
-  "titre": "Résultats Costco"
- },
- {
   "quand": "2026-12-14T22:05:00+01:00",
   "mots": [
    "Oracle"
@@ -60,26 +16,52 @@
   "titre": "Prix à la production américains (PPI de novembre)"
  },
  {
-  "quand": "2026-12-09T23:30:00+01:00",
+  "quand": "2026-12-16T14:30:00+01:00",
   "mots": [
-   "Nvidia 10-Q",
-   "Nvidia quarterly report",
-   "Nvidia files",
-   "Nvidia filing",
-   "Nvidia late filing",
-   "rapport trimestriel de Nvidia"
+   "retail sales",
+   "ventes au détail"
   ],
-  "titre": "Nvidia : date limite du 10-Q en retard (NT 10-Q, faiblesses de contrôle interne)"
+  "titre": "Ventes au détail US (novembre)"
  },
  {
-  "quand": "2026-12-09T21:15:00+01:00",
-  "fin": "2026-12-10T04:10:00+01:00",
-  "sec": [
-   "NVDA"
-  ],
+  "quand": "2026-12-17T14:15:00+01:00",
   "mots": [
-   "Nvidia 10-Q"
+   "ECB",
+   "BCE",
+   "Lagarde"
   ],
-  "titre": "Nvidia : échéance du 10-Q en retard (EDGAR scruté toutes les 30 s)"
+  "titre": "BCE : décision de taux"
+ },
+ {
+  "quand": "2026-12-17T14:45:00+01:00",
+  "mots": [
+   "Lagarde"
+  ],
+  "titre": "BCE : conférence de Lagarde"
+ },
+ {
+  "quand": "2026-12-17T22:05:00+01:00",
+  "mots": [
+   "Micron",
+   "Nike"
+  ],
+  "titre": "Résultats Micron et Nike"
+ },
+ {
+  "quand": "2026-12-18T04:00:00+01:00",
+  "mots": [
+   "BOJ",
+   "BoJ",
+   "Bank of Japan",
+   "Banque du Japon"
+  ],
+  "titre": "BoJ : décision de taux"
+ },
+ {
+  "quand": "2026-12-18T07:30:00+01:00",
+  "mots": [
+   "Ueda"
+  ],
+  "titre": "BoJ : conférence d'Ueda"
  }
 ]
