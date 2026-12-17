@@ -128,7 +128,7 @@ SOURCES_OK = {s.lower() for s in [
     "agefi.com", "Capital.fr", "Challenges", "Investir", "Les Echos Investir", "CoinDesk", "The Block", "Cointelegraph",
     "Cointelegraph FR", "Decrypt", "Handelsblatt", "Federal Reserve", "European Central Bank"]}
 PAYS_MINEURS = re.compile(
-    r"peru|\bftse\b|riksbank|sweden|suède|china resources|bank of korea|banque de corée|\bcpc\b|\bdsv\b|\bindia|indigo|britain|british|\buk\b|royaume-uni|britannique|bank of england|\bboe\b|\bgilts?\b|gulf|golfe|sterling|swiss franc|franc suisse|\bsnb\b|\bbns\b|mauritius|\bmaurice\b|pérou|south africa|afrique du sud|nigeria|kenya|ghana|chile|chili|argentin|colombia|colombie|"
+    r"peru|brazil|brésil|taiwan raises|taïwan relève|central bank of (china|the republic of china)|\bftse\b|riksbank|sweden|suède|china resources|bank of korea|banque de corée|\bcpc\b|\bdsv\b|\bindia|indigo|britain|british|\buk\b|royaume-uni|britannique|bank of england|\bboe\b|\bgilts?\b|gulf|golfe|sterling|swiss franc|franc suisse|\bsnb\b|\bbns\b|mauritius|\bmaurice\b|pérou|south africa|afrique du sud|nigeria|kenya|ghana|chile|chili|argentin|colombia|colombie|"
     r"philippin|thai|indonesia|indonésie|malaysia|malaisie|thailand|thaïlande|vietnam|pakistan|bangladesh|egypt|égypte|"
     r"new zealand|nouvelle-zélande|czech|tchèque|hungary|hongrie|romania|roumanie|poland|pologne|sri lanka|kazakh|"
     r"\basx\b|australi|canada|canadian|bank of canada|\bindia|\binde\b|\bindien|\brbi\b|rupee|roupie|ringgit|baht|\bpeso|\blira\b|toronto|canadian (home|housing)|canadian dollar|dollar canadien|loonie|aussie dollar|dollar australien|kiwi|"
