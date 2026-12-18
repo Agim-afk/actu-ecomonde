@@ -485,9 +485,14 @@ def passage():
             + (["BUFFETT"] if re.search(r"buffett|berkshire", a["titre"], re.I) else []) \
             + (["EMPLOI"] if re.search(r"payroll|jobs? (report|data)|nonfarm|emploi|unemployment|chômage|jobless",
                                        a["titre"], re.I) else []) \
-            + (["FED"] if re.search(r"\bfed\b|fomc|powell|warsh|réserve fédérale", a["titre"], re.I) else [])
+            + (["FED"] if re.search(r"\bfed\b|fomc|powell|warsh|réserve fédérale", a["titre"], re.I) else []) \
+            + (["BOJ"] if re.search(r"\bboj\b|bank of japan|banque du japon|ueda", a["titre"], re.I) else []) \
+            + (["BCE"] if re.search(r"\becb\b|\bbce\b|lagarde", a["titre"], re.I) else [])
         a["sujets"] = sujets
         decision = "décision de taux" in et or any(x.startswith("rendez-vous") for x in et) or (a["flux"] in ("Fed", "BCE") and RX_DECISION_BC.search(a["titre"]))
+        if decision and sujets and note < 20 and any(t in e.get("tickers", []) for t in sujets for e in etat["envoyes"]
+                                                     if now - e["t"] < 3 * 3600):
+            continue                                  # décision déjà annoncée : pas de 2e, 3e flash sur la même
         if not decision and any(t in e.get("tickers", []) for t in sujets for e in etat["envoyes"]
                                 if now - e["t"] < 4 * 3600):
             note -= 3
