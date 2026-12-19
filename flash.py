@@ -107,7 +107,7 @@ MOTS = [  # anglais et français ; (motif, points, étiquette)
 ]
 MOTS = [(re.compile(m, re.I), p, e) for m, p, e in MOTS]
 BRUIT = re.compile(
-    r"day guide|relève (son|l.)objectif|rel[eè]vent (leurs?|l.)objectifs?|(raises|lifts|boosts|hikes) (its |their )?(price )?targets?|decisions taken by the governing council|décisions prises par le conseil des gouverneurs|united energy corp|ecb.s [a-z]+ (says|sees)|ecb policymakers?|ecb officials?|responsables de la bce|gouverneur de la bce|de la bce (estime|voit|juge)|kaasik|kocher|moulin|nagel|villeroy|schnabel|holzmann|ishihara|decision guide|guide de décision|\bpreview\b|^aperçu|contrarian|à contre-courant|the case for|can it (do it )?again|peut-il (le )?refaire|history (says|suggests|shows)|l.histoire (dit|montre|suggère)|retail traders|commerçants de détail|^buy |^achetez|approval rating|cote d.approbation|price target|\$\d+ target|objectif de \d+|phase (1|2|3|i|ii|iii)\b|is the (sell-?off|drop|dip|decline) (over|overdone|a buy)|went too far|allée trop loin|weighs in|peut-il résister|can .{3,40} (withstand|survive)|worst (possible )?time|pire moment|cours action|cotation bourse|actions à suivre|valeurs à suivre|live updates|live blog|price today|prices today|prix (de l.or )?aujourd.hui|guide du jour|should you (buy|sell)|is it (time|too late)|here'?s why|stocks? to (buy|watch|own)|better buy|smarter buy|"
+    r"day guide|worth a (closer )?look|mérit\w* (qu.on s.y|un) (attarde|coup d.œil)|relève (son|l.)objectif|rel[eè]vent (leurs?|l.)objectifs?|(raises|lifts|boosts|hikes) (its |their )?(price )?targets?|decisions taken by the governing council|décisions prises par le conseil des gouverneurs|united energy corp|ecb.s [a-z]+ (says|sees)|ecb policymakers?|ecb officials?|responsables de la bce|gouverneur de la bce|de la bce (estime|voit|juge)|kaasik|kocher|moulin|nagel|villeroy|schnabel|holzmann|ishihara|decision guide|guide de décision|\bpreview\b|^aperçu|contrarian|à contre-courant|the case for|can it (do it )?again|peut-il (le )?refaire|history (says|suggests|shows)|l.histoire (dit|montre|suggère)|retail traders|commerçants de détail|^buy |^achetez|approval rating|cote d.approbation|price target|\$\d+ target|objectif de \d+|phase (1|2|3|i|ii|iii)\b|is the (sell-?off|drop|dip|decline) (over|overdone|a buy)|went too far|allée trop loin|weighs in|peut-il résister|can .{3,40} (withstand|survive)|worst (possible )?time|pire moment|cours action|cotation bourse|actions à suivre|valeurs à suivre|live updates|live blog|price today|prices today|prix (de l.or )?aujourd.hui|guide du jour|should you (buy|sell)|is it (time|too late)|here'?s why|stocks? to (buy|watch|own)|better buy|smarter buy|"
     r"weekly|hebdo|could (rise|jump|soar|surge) (by )?(more than )?\d+%|pourrai(en)?t (augmenter|grimper|bondir) de (plus de )?\d+ ?%|millionaire|retire|social security|dividend stocks|how much|would be worth|top \d|\d+ (stocks|actions) (à|to)|"
     r"faut-il (acheter|vendre)|quelles actions|podcast|newsletter|en direct|live:|watch:|video:|vidéo|"
     r"horoscope|recette|promo|bon plan|sponsored|partenaire|price prediction|prévisions? de prix|seasonal|"
@@ -278,7 +278,7 @@ def est_francais(txt):
     return bool(mots) and sum(m in MOTS_FR for m in mots) / len(mots) >= 0.12
 
 
-def traduire(txt):
+def traduire(txt, strict=False):
     """Traduction en français des manchettes étrangères : Google Traduction, sinon MyMemory, sinon l'original."""
     if est_francais(txt):
         return txt
@@ -315,7 +315,7 @@ def traduire(txt):
                 echecs.append(f"{url.split('/')[2]} ({type(e).__name__} {getattr(e, 'code', '')})".strip())
         time.sleep(4)
     print("  ! traduction échouée : " + ", ".join(echecs[:len(essais)]))
-    return txt
+    return None if strict else txt
 
 
 def cle(titre):
@@ -511,6 +511,10 @@ def passage():
     premier = etat.get("premier")
     etat["premier"] = False
     # un même sujet dans plusieurs flux pendant ce passage : un seul flash (le mieux noté)
+    # titres non traduits au passage précédent (traducteurs saturés) : on réessaie pendant 40 min
+    for f in etat.pop("a_traduire", []):
+        if now - f.get("vu_t", now) < 2400 and not any(f["k"] == g.get("k") for g in flashs):
+            flashs.append(f)
     flashs.sort(key=lambda x: -x["note"])
     uniques = []
     for f in flashs:
@@ -532,7 +536,11 @@ def passage():
         if set(f.get("sujets", [])) & {t for c in choisis for t in c.get("sujets", [])} \
                 and "décision de taux" not in f.get("etiquettes", []):
             continue                                  # même sujet déjà choisi dans ce passage
-        f["titre_fr"] = traduire(f["titre"])
+        f["titre_fr"] = traduire(f["titre"], strict=True)
+        if f["titre_fr"] is None:                     # jamais de flash en anglais : on retentera au passage suivant
+            f.setdefault("vu_t", now)
+            etat.setdefault("a_traduire", []).append(f)
+            continue
         kf = cle(f["titre_fr"])               # anti-doublon en français, toutes langues confondues
         if any(kf and len(kf & set(e.get("kf", []))) / max(1, len(kf | set(e.get("kf", [])))) >= 0.3
                for e in etat["envoyes"] + [{"kf": c["kf"]} for c in choisis]):
