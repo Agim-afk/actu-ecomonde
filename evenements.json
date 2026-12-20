@@ -63,5 +63,26 @@
    "Ueda"
   ],
   "titre": "BoJ : conférence d'Ueda"
+ },
+ {
+  "quand": "2026-12-22T16:00:00+01:00",
+  "mots": [
+   "consumer confidence",
+   "confiance des consommateurs",
+   "Conference Board"
+  ],
+  "titre": "Confiance des consommateurs US (décembre)"
+ },
+ {
+  "quand": "2026-12-23T14:30:00+01:00",
+  "mots": [
+   "PCE",
+   "personal income",
+   "GDP",
+   "durable goods",
+   "PIB",
+   "biens durables"
+  ],
+  "titre": "PCE de novembre, PIB T3 final et biens durables"
  }
 ]
